@@ -21,6 +21,7 @@
 
         <a class="header-tables" href="{% url 'available_tables' %}">Open Tables</a>
         <a class="header-tables" href="{% url 'home' %}">Active Tables</a>
+        <a class="header-tables" href="{% url 'full_menu' %}">Menu</a>
 
         {% if user.is_superuser %}
             <a class="header-tables" href="{% url 'home' %}#admin-reports">Reports</a>

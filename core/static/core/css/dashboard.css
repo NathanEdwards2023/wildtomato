@@ -84,3 +84,28 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .preview-order-items { margin-top: 24px; }
 .checkout-actions { display: flex; flex-wrap: wrap; gap: 16px; }
 .quantity-controls { flex-wrap: wrap; }
+
+
+
+.menu-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.menu-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.4rem 0;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.menu-row:last-child {
+    border-bottom: none;
+}
+
+.menu-row-unavailable {
+    opacity: 0.5;
+    text-decoration: line-through;
+}

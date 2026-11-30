@@ -5,7 +5,7 @@ from django.http import HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
-from .models import DiningTable, Employee, TableOrder
+from .models import DiningTable, Employee, TableOrder, MenuItem
 from .special_requests import (
     add_line_items, get_menu, get_order_lines, get_order_total, get_removed_items, get_subtotals, insert_order,
     remove_one_item,
@@ -128,3 +128,10 @@ def create_order(request):
         number = insert_order(int(table_id), employee.pk)
         add_line_items(number, items)
     return redirect("order_detail", pk=number)
+
+@login_required
+def full_menu(request):
+    items = (MenuItem.objects
+             .select_related('category')
+             .order_by('category__name', 'name'))
+    return render(request, 'server/full_menu.html', {'items': items})

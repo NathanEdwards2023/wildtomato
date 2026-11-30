@@ -57,3 +57,26 @@ class TableOrder(models.Model):
 
     def __str__(self):
         return f"Order #{self.pk} - {self.table}"
+
+class Category(models.Model):
+    category_id = models.AutoField(primary_key=True)
+    name = models.CharField(max_length=50, unique=True)
+
+    class Meta:
+        managed = False
+        db_table = 'category'
+
+    def __str__(self):
+        return self.name
+
+class MenuItem(models.Model):
+    item_id = models.AutoField(primary_key=True)
+    name = models.CharField(max_length=100, unique=True)
+    category = models.ForeignKey(Category, models.DO_NOTHING, db_column='category_id')
+    cost = models.DecimalField(max_digits=10, decimal_places=2)
+    customer_price = models.DecimalField(max_digits=10, decimal_places=2)
+    available = models.BooleanField(default=True)
+
+    class Meta:
+        managed = False
+        db_table = 'menu'
