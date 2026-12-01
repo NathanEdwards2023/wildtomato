@@ -15,6 +15,23 @@ const money = cents => new Intl.NumberFormat("en-US", { style: "currency", curre
 const feedback = document.querySelector("#order-feedback");
 let selectedTable = "";
 
+// Superuser only: the dropdown decides whether a table button creates an order or assigns the table.
+const assignSelect = document.querySelector("#assign-employee");
+const creatingOwnOrder = () => assignSelect.value !== "" && assignSelect.value === assignSelect.dataset.myId;
+
+function updateTableButtons() {
+    if (!assignSelect) return;
+    document.querySelectorAll(".select-table").forEach(button => {
+        button.textContent = creatingOwnOrder()
+            ? `Create order for ${button.dataset.tableName} →`
+            : `Assign ${button.dataset.tableName} →`;
+    });
+}
+if (assignSelect) {
+    assignSelect.addEventListener("change", updateTableButtons);
+    updateTableButtons();
+}
+
 function element(tag, text, className) {
     const node = document.createElement(tag);
     if (text !== undefined) node.textContent = text;
@@ -110,6 +127,28 @@ function renderCart() {
 
 document.querySelectorAll(".select-table").forEach(button => {
     button.addEventListener("click", () => {
+        // Superusers must choose which employee the new order belongs to.
+        if (assignSelect) {
+            if (!assignSelect.value) {
+                assignSelect.focus();
+                assignSelect.reportValidity();
+                return;
+            }
+            if (!creatingOwnOrder()) {
+                // Assigning to someone else: open an empty order for them, no order window.
+                const form = document.querySelector("#add-items-form");
+                for (const [name, value] of [["table_id", button.dataset.tableId], ["assign_only", "1"]]) {
+                    const input = element("input");
+                    input.type = "hidden";
+                    input.name = name;
+                    input.value = value;
+                    form.append(input);
+                }
+                button.disabled = true;
+                form.submit();
+                return;
+            }
+        }
         selectedTable = button.dataset.tableName;
         dialog.dataset.tableId = button.dataset.tableId;
         document.querySelector("#builder-title").textContent = `${editing ? "Edit" : "Create"} order · ${selectedTable}`;

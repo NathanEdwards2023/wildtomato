@@ -11,6 +11,7 @@ from .special_requests import (
     remove_one_item, get_closed_orders, get_today
 )
 from datetime import date
+from django.contrib import messages
 
 
 def visible_orders(user):
@@ -122,12 +123,23 @@ def create_order(request):
     employee = Employee.objects.filter(user=request.user).first()
     if employee is None:
         return HttpResponseBadRequest("Your login is not linked to an employee.")
-    items, error = read_items(request)
-    if error:
-        return HttpResponseBadRequest(error)
-    with transaction.atomic():
-        number = insert_order(int(table_id), employee.pk)
-        add_line_items(number, items)
+    assign_only = request.user.is_superuser and request.POST.get("assign_only") == "1"
+    items = []
+    if not assign_only:
+        items, error = read_items(request)
+        if error:
+            return HttpResponseBadRequest(error)
+    try:
+        with transaction.atomic():
+            number = insert_order(int(table_id), employee.pk)
+            if items:
+                add_line_items(number, items)
+    except IntegrityError:
+        return HttpResponseBadRequest("This table already has an open order.")
+    if assign_only:
+        table = DiningTable.objects.get(pk=table_id)
+        messages.success(request, f"{table.name} assigned to {employee}.")
+        return redirect("available_tables")
     return redirect("order_detail", pk=number)
 
 @login_required
