@@ -7,7 +7,7 @@
         <div>
             <p class="eyebrow">YOUR FLOOR</p>
             <h1>Active tables</h1>
-            <p>Your open orders, all in one place. Select an order to view its details.</p>
+            <p>Open orders. Select an order to view its details.</p>
         </div>
 
         <a class="button" href="{% url 'home' %}">Refresh tables</a>
@@ -19,7 +19,11 @@
         {% for table in active_tables %}
             <article class="table-card">
                 <div class="card-heading">
-                    <h2>{{ table.name }}</h2>
+                    <div>
+                        <h2>{{ table.name }}</h2>
+                        {% with order=table.active_orders.0 %}
+                        <p class="server-name">Server: {{ order.employee }}</p>                        {% endwith %}
+                    </div>
                     <span class="badge">Open</span>
                 </div>
 
@@ -36,8 +40,7 @@
         {% empty %}
             <div class="empty-state">
                 <h2>No active tables</h2>
-                <p>Tables appear here when you have an open order assigned to you.</p>
-            </div>
+            <p>Tables appear here when an open order is assigned.</p>            </div>
         {% endfor %}
     </section>
     </div>

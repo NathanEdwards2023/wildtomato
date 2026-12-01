@@ -1,5 +1,5 @@
 from django.contrib.auth.decorators import login_required
-from django.db import transaction
+from django.db import transaction, IntegrityError
 from django.db.models import Prefetch
 from django.http import HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
@@ -27,7 +27,11 @@ def visible_orders(user):
 def home(request):
     orders = visible_orders(request.user).filter(status=TableOrder.Status.OPEN)
     tables = DiningTable.objects.filter(orders__in=orders).distinct().prefetch_related(
-        Prefetch("orders", queryset=orders.order_by("order_time", "pk"), to_attr="active_orders")
+        Prefetch(
+            "orders",
+            queryset=orders.select_related("employee").order_by("order_time", "pk"),
+            to_attr="active_orders",
+        )
     )
     return render(request, "server/active_tables.html", {"active_tables": tables})
 
@@ -39,8 +43,16 @@ def available_tables(request):
         status=TableOrder.Status.OPEN
     ).values("table_id")
     tables = DiningTable.objects.exclude(pk__in=occupied_tables)
-    return render(request, "server/open_tables.html", {"available_tables": tables, "menu": get_menu()})
-
+    context = {"available_tables": tables, "menu": get_menu()}
+    if request.user.is_superuser:
+        context["assignable_employees"] = Employee.objects.filter(
+            active=True, role="server", user__isnull=False
+        ).order_by("last_name", "first_name")
+        context["my_employee_id"] = (
+            Employee.objects.filter(user=request.user)
+            .values_list("pk", flat=True).first()
+        )
+    return render(request, "server/open_tables.html", context)
 
 @login_required
 @never_cache
@@ -114,33 +126,36 @@ def add_items(request, pk):
 @login_required
 @require_POST
 def create_order(request):
-    """Open a new order on an available table, for the employee linked to this login, with its first items."""
+    """Assign a table by opening an empty order on it. A superuser assigns it to a chosen
+    employee; a server assigns it to themselves. Items are added later from the order page."""
     table_id = request.POST.get("table_id", "")
     if not table_id.isdigit() or not DiningTable.objects.filter(pk=table_id).exists():
         return HttpResponseBadRequest("Unknown table.")
     if TableOrder.objects.filter(table_id=table_id, status=TableOrder.Status.OPEN).exists():
         return HttpResponseBadRequest("This table already has an open order.")
-    employee = Employee.objects.filter(user=request.user).first()
-    if employee is None:
-        return HttpResponseBadRequest("Your login is not linked to an employee.")
-    assign_only = request.user.is_superuser and request.POST.get("assign_only") == "1"
-    items = []
-    if not assign_only:
-        items, error = read_items(request)
-        if error:
-            return HttpResponseBadRequest(error)
+
+    if request.user.is_superuser:
+        employee_id = request.POST.get("employee_id", "")
+        employee = None
+        if employee_id.isdigit():
+            employee = Employee.objects.filter(
+                pk=int(employee_id), active=True, user__isnull=False
+            ).first()
+        if employee is None:
+            return HttpResponseBadRequest("Choose an employee to assign this table to.")
+    else:
+        employee = Employee.objects.filter(user=request.user).first()
+        if employee is None:
+            return HttpResponseBadRequest("Your login is not linked to an employee.")
+
     try:
-        with transaction.atomic():
-            number = insert_order(int(table_id), employee.pk)
-            if items:
-                add_line_items(number, items)
+        number = insert_order(int(table_id), employee.pk)
     except IntegrityError:
         return HttpResponseBadRequest("This table already has an open order.")
-    if assign_only:
-        table = DiningTable.objects.get(pk=table_id)
-        messages.success(request, f"{table.name} assigned to {employee}.")
-        return redirect("available_tables")
-    return redirect("order_detail", pk=number)
+
+    table = DiningTable.objects.get(pk=table_id)
+    messages.success(request, f"{table.name} assigned to {employee}.")
+    return redirect("available_tables")
 
 @login_required
 def full_menu(request):

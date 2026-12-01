@@ -4,7 +4,7 @@
 {% block title %}Available tables{% endblock %}
 
 {% block scripts %}
-    <script src="{% static 'core/js/order_builder.js' %}?v=create-2" defer></script>
+    <script src="{% static 'core/js/order_builder.js' %}?v=create-8" defer></script>
 {% endblock %}
 
 {% block content %}
@@ -18,11 +18,16 @@
         <a class="button" href="{% url 'available_tables' %}">Refresh tables</a>
     </div>
 
-{% if request.user.is_superuser %}
+    {% for message in messages %}
+        <div class="flash-message" role="status">
+            <strong>&#10003; {{ message }}</strong>
+        </div>
+    {% endfor %}
+
+    {% if request.user.is_superuser %}
         <div class="table-card">
-            <label for="assign-employee">Assign new orders to</label>
-            <select id="assign-employee" name="employee_id" form="add-items-form" required
-                    data-my-id="{{ my_employee_id|default_if_none:'' }}">
+            <label for="assign-employee">Assign tables to</label>
+            <select id="assign-employee" name="employee_id" form="add-items-form" required>
                 <option value="" {% if not my_employee_id %}selected{% endif %}>Choose an employee…</option>
                 {% for emp in assignable_employees %}
                     <option value="{{ emp.pk }}" {% if emp.pk == my_employee_id %}selected{% endif %}>
@@ -44,7 +49,7 @@
                 </div>
                 <p>{{ table.seats }} seat{{ table.seats|pluralize }}</p>
                 <button class="select-table" type="button" data-table-id="{{ table.pk }}" data-table-name="{{ table.name }}">
-                    Create order for {{ table.name }} &rarr;
+                    Assign {{ table.name }} &rarr;
                 </button>
             </article>
         {% empty %}

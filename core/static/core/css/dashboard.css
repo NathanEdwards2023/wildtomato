@@ -161,3 +161,20 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .history-table .num {
     text-align: center;
 }
+
+.flash-message {
+    background: #e6f4ea;
+    border: 2px solid #2e7d32;
+    color: #1b5e20;
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    margin: 1rem 0;
+    font-size: 1.1rem;
+}
+
+.server-name {
+    font-size: 1.15rem;
+    font-weight: 600;
+    margin: 0.25rem 0 0;
+    color: #a62c23;
+}
