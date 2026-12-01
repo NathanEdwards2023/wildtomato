@@ -33,6 +33,19 @@
             <dt>Status</dt>
             <dd>{{ order.get_status_display }}</dd>
 
+            {% if order.status == 'closed' %}
+                <dt>Paid by</dt>
+                <dd>{% if order.credit %}Card{% else %}Cash{% endif %}</dd>
+
+                {% if order.credit %}
+                    <dt>Card fee</dt>
+                    <dd>${{ order.card_fee|floatformat:2 }}</dd>
+                {% endif %}
+
+                <dt>Tip</dt>
+                <dd>${{ order.gratuity|floatformat:2 }}</dd>
+            {% endif %}
+
             <dt>Total</dt>
             <dd>${{ order_total }}</dd>
         </dl>

@@ -96,3 +96,33 @@ def remove_one_item(line_item_id, employee_id):
     The procedure runs its own transaction, so don't call this inside transaction.atomic()."""
     with connection.cursor() as cursor:
         cursor.execute("CALL remove_one_item(%s, %s)", [line_item_id, employee_id])
+
+def get_closed_orders(user_id=None, day=None):
+    """Closed orders opened on one calendar day, newest first.
+    user_id limits it to that login's own orders; None returns everyone's.
+    day is a datetime.date."""
+    sql = (
+        "SELECT t.number, t.order_time, d.name AS table_name, "
+        "CONCAT(e.first_name, ' ', e.last_name) AS server_name, "
+        "t.credit, t.subtotal, t.card_fee, t.gratuity, t.total "
+        "FROM v_order_totals t "
+        "JOIN dining_table d ON d.table_id = t.table_id "
+        "JOIN employee e ON e.id = t.employee_id "
+        "WHERE t.status = 'closed' "
+        "AND t.order_time >= %s AND t.order_time < %s + INTERVAL 1 DAY "
+    )
+    params = [day, day]
+    if user_id is not None:
+        sql += "AND e.user_id = %s "
+        params.append(user_id)
+    sql += "ORDER BY t.order_time DESC, t.number DESC"
+    with connection.cursor() as cursor:
+        cursor.execute(sql, params)
+        columns = [col[0] for col in cursor.description]
+        return [dict(zip(columns, row)) for row in cursor.fetchall()]
+
+def get_today():
+    """Today's date according to the database server."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT CURDATE()")
+        return cursor.fetchone()[0]

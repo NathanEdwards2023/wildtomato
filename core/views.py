@@ -8,8 +8,9 @@ from django.views.decorators.http import require_POST
 from .models import DiningTable, Employee, TableOrder, MenuItem
 from .special_requests import (
     add_line_items, get_menu, get_order_lines, get_order_total, get_removed_items, get_subtotals, insert_order,
-    remove_one_item,
+    remove_one_item, get_closed_orders, get_today
 )
+from datetime import date
 
 
 def visible_orders(user):
@@ -135,3 +136,24 @@ def full_menu(request):
              .select_related('category')
              .order_by('category__name', 'name'))
     return render(request, 'server/full_menu.html', {'items': items})
+
+@login_required
+@never_cache
+def order_history(request):
+    """Closed orders for one day (default: today), plus a lookup box by order number."""
+    number = request.GET.get("number", "").strip()
+    if number:
+        if number.isdigit() and visible_orders(request.user).filter(pk=int(number)).exists():
+            return redirect("order_detail", pk=int(number))
+        messages.error(request, f"Order #{number} was not found.")
+
+    try:
+        day = date.fromisoformat(request.GET.get("date", ""))
+    except ValueError:
+        day = get_today()
+
+    user_id = None if request.user.is_superuser else request.user.pk
+    return render(request, "server/order_history.html", {
+        "orders": get_closed_orders(user_id, day),
+        "selected_date": day,
+    })

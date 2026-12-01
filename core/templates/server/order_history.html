@@ -1,0 +1,54 @@
+{% extends "server/base.html" %}
+
+{% block title %}Order history{% endblock %}
+
+{% block content %}
+    <div class="page-heading">
+        <div>
+            <p class="eyebrow">PAST ORDERS</p>
+            <h1>Order history</h1>
+            <p>Closed orders, newest first.</p>
+        </div>
+    </div>
+
+    <p>{{ orders|length }} closed order{{ orders|length|pluralize }} on {{ selected_date|date:"M j, Y" }}</p>
+    <form method="get" action="{% url 'order_history' %}">
+        <label for="order-date">Show orders from</label>
+        <input id="order-date" name="date" type="date"
+               value="{{ selected_date|date:'Y-m-d' }}" onchange="this.form.submit()">
+        <button class="button" type="submit">Show</button>
+    </form>
+
+    <article class="table-card">
+        {% if orders %}
+          <div style="overflow-x: auto;">
+            <table class="line-items history-table">
+                <thead>
+                    <tr>
+                        <th>Order</th>
+                        <th>Date</th>
+                        <th>Table</th>
+                        <th>Server</th>
+                        <th>Paid by</th>
+                        <th class="num">Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for o in orders %}
+                        <tr>
+                            <td><a href="{% url 'order_detail' o.number %}">#{{ o.number }}</a></td>
+                            <td>{{ o.order_time|date:"M j, Y g:i A" }}</td>
+                            <td>{{ o.table_name }}</td>
+                            <td>{{ o.server_name }}</td>
+                            <td>{% if o.credit %}Card{% else %}Cash{% endif %}</td>
+                            <td class="num">${{ o.total|floatformat:2 }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            </div>
+        {% else %}
+          <p>No closed orders on this date.</p>
+        {% endif %}
+    </article>
+{% endblock %}
