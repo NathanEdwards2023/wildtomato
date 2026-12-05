@@ -1,0 +1,42 @@
+{% extends "server/base.html" %}
+
+{% block title %}Full menu{% endblock %}
+
+{% block content %}
+    <div class="page-heading">
+        <div>
+            <p class="eyebrow">THE WILD TOMATO</p>
+            <h1>Full menu</h1>
+            <p>Every dish and its price, grouped by category.</p>
+        </div>
+    </div>
+
+    <p>{{ items|length }} menu item{{ items|length|pluralize }}</p>
+
+    {% regroup items by category.name as groups %}
+
+    <section class="table-grid" aria-label="Menu categories">
+        {% for group in groups %}
+            <article class="table-card">
+                <div class="card-heading">
+                    <h2>{{ group.grouper }}</h2>
+                    <span class="badge">{{ group.list|length }} item{{ group.list|length|pluralize }}</span>
+                </div>
+
+                <ul class="menu-list">
+                    {% for item in group.list %}
+                        <li class="menu-row{% if not item.available %} menu-row-unavailable{% endif %}">
+                            <span>{{ item.name }}{% if not item.available %} (unavailable){% endif %}</span>
+                            <span>${{ item.customer_price|floatformat:2 }}</span>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </article>
+        {% empty %}
+            <div class="empty-state">
+                <h2>No menu items</h2>
+                <p>No menu items have been added yet.</p>
+            </div>
+        {% endfor %}
+    </section>
+{% endblock %}
