@@ -15,6 +15,8 @@ const money = cents => new Intl.NumberFormat("en-US", { style: "currency", curre
 const feedback = document.querySelector("#order-feedback");
 let selectedTable = "";
 
+
+
 function element(tag, text, className) {
     const node = document.createElement(tag);
     if (text !== undefined) node.textContent = text;
@@ -110,6 +112,26 @@ function renderCart() {
 
 document.querySelectorAll(".select-table").forEach(button => {
     button.addEventListener("click", () => {
+        // Available tables page: assign the table, no order window.
+        if (!editing) {
+            const assignSelect = document.querySelector("#assign-employee");   // superusers only
+            if (assignSelect && !assignSelect.value) {
+                assignSelect.focus();
+                assignSelect.reportValidity();
+                return;
+            }
+            const form = document.querySelector("#add-items-form");
+            const input = element("input");
+            input.type = "hidden";
+            input.name = "table_id";
+            input.value = button.dataset.tableId;
+            form.append(input);
+            button.disabled = true;
+            form.submit();
+            return;
+        }
+        selectedTable = button.dataset.tableName;
+        selectedTable = button.dataset.tableName;
         selectedTable = button.dataset.tableName;
         dialog.dataset.tableId = button.dataset.tableId;
         document.querySelector("#builder-title").textContent = `${editing ? "Edit" : "Create"} order · ${selectedTable}`;
