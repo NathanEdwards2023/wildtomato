@@ -4,6 +4,31 @@
 {% block title %}Order #{{ order.pk }}{% endblock %}
 
 {% block content %}
+    {% for message in messages %}
+        <p role="status">{{ message }}</p>
+    {% endfor %}
+    {% if payment %}
+        <section class="table-card" aria-labelledby="payment-receipt-title">
+            <h2 id="payment-receipt-title">Payment recorded</h2>
+            <dl>
+                <dt>Method</dt><dd>{{ payment.method|title }}</dd>
+                <dt>Amount (excluding tip)</dt><dd>${{ payment.amount|floatformat:2 }}</dd>
+                <dt>Tip</dt><dd>${{ payment.tip_amount|floatformat:2 }}</dd>
+                <dt>Recorded at</dt><dd>{{ payment.paid_at|date:"M j, Y, g:i:s A" }}</dd>
+                <dt>Recorded by</dt><dd>{{ payment.recorded_by }}</dd>
+            </dl>
+            {% if order.status == 'open' %}
+                <p>Payment is recorded. Close this order to make the table available again.</p>
+                <form method="post" action="{% url 'close_order' order.pk %}">
+                    {% csrf_token %}
+                    <button type="submit">Close order / Release table</button>
+                </form>
+            {% else %}
+                <p>This order is closed.</p>
+                <a href="{% url 'order_history' %}?date={{ order.order_time|date:'Y-m-d' }}">View in History</a>
+            {% endif %}
+        </section>
+    {% endif %}
     <a href="{% url 'home' %}">&larr; Active tables</a>
 
     <div class="page-heading">
@@ -59,7 +84,7 @@
                     <strong>{{ line.quantity }} x {{ line.name }} - ${{ line.unit_price }}</strong>
                     {% if line.comment %}<span>Note: {{ line.comment }}</span>{% endif %}
                 </div>
-                {% if order.status == 'open' %}
+                {% if can_edit %}
                     <form method="post" action="{% url 'remove_item' order.pk line.line_item_id %}">
                         {% csrf_token %}
                         <button type="submit" aria-label="Remove one {{ line.name }}">Remove</button>
@@ -84,43 +109,42 @@
         {% endif %}
     </section>
 
-    {% if order.status == 'open' %}
+    {% if can_edit %}
         {{ menu|json_script:"menu-data" }}
         {{ line_items|json_script:"existing-items" }}
         <form id="add-items-form" method="post" action="{% url 'add_items' order.pk %}" hidden>{% csrf_token %}</form>
 
         <div class="checkout-actions">
             <button type="button" class="select-table" data-table-id="{{ order.table_id }}" data-table-name="{{ order.table.name }}">Edit order / Add items</button>
-            <button type="button" id="open-payment">Close table / Take payment</button>
+            <button type="button" id="open-payment">Record payment</button>
         </div>
 
         {% include "server/partials/order_builder.html" with builder_mode="edit" %}
 
-        <dialog id="payment-dialog" aria-labelledby="payment-title" aria-describedby="payment-preview-note">
+        <dialog id="payment-dialog" aria-labelledby="payment-title" aria-describedby="payment-description">
             <div class="builder-heading">
                 <div>
-                    <p class="eyebrow">{{ order.table.name }} · ORDER #{{ order.pk }}</p>
-                    <h2 id="payment-title">Take payment</h2>
+                    <p class="eyebrow">{{ order.table.name }} &middot; ORDER #{{ order.pk }}</p>
+                    <h2 id="payment-title">Record payment</h2>
                 </div>
                 <button type="button" id="cancel-payment">Back to order</button>
             </div>
-
-            <p id="payment-preview-note">UI preview only. No payment will be recorded and the table will stay active.</p>
-            <p class="payment-total">Order total <strong>Not available yet</strong></p>
-
-            <form id="payment-preview-form">
+            <p id="payment-description">Record payment after receiving cash or confirming payment on the card terminal. This form does not charge a card.</p>
+            <p>Cash total: <strong>${{ payment_amounts.cash|floatformat:2 }}</strong></p>
+            <p>Card total (including card fee): <strong>${{ payment_amounts.card|floatformat:2 }}</strong></p>
+            <form id="payment-form" method="post" action="{% url 'save_payment' order.pk %}">
+                {% csrf_token %}
                 <fieldset>
                     <legend>Payment method</legend>
-                    <label><input type="radio" name="payment_method" value="cash" checked> Cash</label>
-                    <label><input type="radio" name="payment_method" value="card"> Card</label>
+                    <label><input type="radio" name="payment_method" value="cash" data-amount="{{ payment_amounts.cash|floatformat:'2u' }}" checked> Cash</label>
+                    <label><input type="radio" name="payment_method" value="card" data-amount="{{ payment_amounts.card|floatformat:'2u' }}"> Card</label>
                 </fieldset>
-
-                <label for="payment-tip">Tip amount ($)</label>
-                <input id="payment-tip" name="tip" type="number" min="0" step="0.01" value="0.00" required>
-
-                <p>After payment is recorded, this order will close and the table will become available.</p>
-                <button type="submit">Preview payment confirmation</button>
-                <p id="payment-feedback" role="status" aria-live="polite"></p>
+                <p><label for="payment-amount">Amount received (excluding tip, $)</label>
+                <input id="payment-amount" name="amount" type="number" min="0.01" max="99999999.99" step="0.01" value="{{ payment_amounts.cash|floatformat:'2u' }}" required></p>
+                <p><label for="payment-tip">Tip ($)</label>
+                <input id="payment-tip" name="tip" type="number" min="0" max="99999999.99" step="0.01" value="0.00" required></p>
+                <p>The full bill must be paid. Recording payment locks order edits; the table stays active until it is closed.</p>
+                <button type="submit">Record payment</button>
             </form>
         </dialog>
 
@@ -129,11 +153,11 @@
 {% endblock %}
 
 {% block scripts %}
-    {% if order.status == 'open' %}
+    {% if can_edit %}
         <script src="{% static 'core/js/order_builder.js' %}?v=edit-12" defer></script>
     {% endif %}
-    <script src="{% static 'core/js/payment_preview.js' %}" defer></script>
-    {% if order.status == 'open' %}
+    <script src="{% static 'core/js/payment.js' %}" defer></script>
+    {% if can_edit %}
         <script src="{% static 'core/js/order_note.js' %}" defer></script>
     {% endif %}
 {% endblock %}

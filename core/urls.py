@@ -4,6 +4,8 @@ from . import views
 from .order_notes import save_order_note
 
 urlpatterns = [
+    path("orders/<int:pk>/close/", views.close_order, name="close_order"),
+    path("orders/<int:pk>/payment/", views.save_payment, name="save_payment"),
     path("tables/available/", views.available_tables, name="available_tables"),
     path("orders/<int:pk>/", views.order_detail, name="order_detail"),
     path("orders/<int:pk>/items/add/", views.add_items, name="add_items"),
