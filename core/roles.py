@@ -16,6 +16,7 @@ OWNER = "Owner"
 ROLE_PERMISSIONS = {
     SERVER: [
         "access_server_dashboard",
+        "take_payments",
     ],
     MANAGER: [
         "access_server_dashboard",
@@ -23,6 +24,7 @@ ROLE_PERMISSIONS = {
         "view_sales_data",
         "view_inventory_data",
         "manage_employees",
+        "take_payments",
     ],
     OWNER: [
         "access_server_dashboard",
@@ -32,6 +34,7 @@ ROLE_PERMISSIONS = {
         "view_inventory_data",
         "manage_employees",
         "manage_restaurant_settings",
+        "take_payments",
     ],
 }
 
@@ -44,6 +47,7 @@ PERMISSION_NAMES = {
     "view_inventory_data": "Can view inventory data",
     "manage_employees": "Can manage employees",
     "manage_restaurant_settings": "Can manage restaurant settings",
+    "take_payments": "Can record and close order payments",
 }
 
 

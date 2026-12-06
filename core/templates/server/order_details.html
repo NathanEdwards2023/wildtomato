@@ -45,9 +45,24 @@
                 <dt>Tip</dt>
                 <dd>${{ order.gratuity|floatformat:2 }}</dd>
             {% endif %}
+                <dt>Total</dt>
+                <dd>${{ order_total }}</dd>
+                {% if payment %}
+                    <dt>Payment reference</dt>
+                    <dd>#{{ payment.payment_id }}</dd>
 
-            <dt>Total</dt>
-            <dd>${{ order_total }}</dd>
+                    <dt>Payment method</dt>
+                    <dd>{{ payment.method|title }}</dd>
+
+                    <dt>Amount paid (before tip)</dt>
+                    <dd>${{ payment.amount|floatformat:2 }}</dd>
+
+                    <dt>Recorded tip</dt>
+                    <dd>${{ payment.tip_amount|floatformat:2 }}</dd>
+
+                    <dt>Payment recorded</dt>
+                    <dd>{{ payment.paid_at|date:"M j, Y, g:i A" }}</dd>
+                {% endif %}
         </dl>
     </section>
 
@@ -59,7 +74,7 @@
                     <strong>{{ line.quantity }} x {{ line.name }} - ${{ line.unit_price }}</strong>
                     {% if line.comment %}<span>Note: {{ line.comment }}</span>{% endif %}
                 </div>
-                {% if order.status == 'open' %}
+                {% if can_edit %}
                     <form method="post" action="{% url 'remove_item' order.pk line.line_item_id %}">
                         {% csrf_token %}
                         <button type="submit" aria-label="Remove one {{ line.name }}">Remove</button>
@@ -84,17 +99,34 @@
         {% endif %}
     </section>
 
-    {% if order.status == 'open' %}
+    {% if can_edit %}
         {{ menu|json_script:"menu-data" }}
         {{ line_items|json_script:"existing-items" }}
         <form id="add-items-form" method="post" action="{% url 'add_items' order.pk %}" hidden>{% csrf_token %}</form>
+    {% endif %}
 
-        <div class="checkout-actions">
+    <div class="checkout-actions">
+        {% if can_edit %}
             <button type="button" class="select-table" data-table-id="{{ order.table_id }}" data-table-name="{{ order.table.name }}">Edit order / Add items</button>
-            <button type="button" id="open-payment">Close table / Take payment</button>
-        </div>
+        {% endif %}
 
+        {% if can_pay %}
+            <button type="button" id="open-payment">Close table / Take payment</button>
+        {% endif %}
+                {% if can_retry_close %}
+            <p>Payment has already been recorded. Do not collect another payment.</p>
+            <form method="post" action="{% url 'retry_close_order' order.pk %}">
+                {% csrf_token %}
+                <button type="submit">Retry closing order</button>
+            </form>
+        {% endif %}
+    </div>
+
+    {% if can_edit %}
         {% include "server/partials/order_builder.html" with builder_mode="edit" %}
+    {% endif %}
+
+    {% if can_pay %}
 
         <dialog id="payment-dialog" aria-labelledby="payment-title" aria-describedby="payment-preview-note">
             <div class="builder-heading">
@@ -105,10 +137,28 @@
                 <button type="button" id="cancel-payment">Back to order</button>
             </div>
 
-            <p id="payment-preview-note">UI preview only. No payment will be recorded and the table will stay active.</p>
-            <p class="payment-total">Order total <strong>Not available yet</strong></p>
+            <p id="payment-preview-note">
+                Record payment after collecting cash or completing a card transaction.
+            </p>
 
-            <form id="payment-preview-form">
+            <p class="payment-total">
+                Cash total <strong>${{ checkout_quote.cash_amount|floatformat:2 }}</strong>
+            </p>
+
+            <p class="payment-total">
+                Card fee (3%) <strong>${{ checkout_quote.card_fee|floatformat:2 }}</strong>
+            </p>
+
+            <p class="payment-total">
+                Card total <strong>${{ checkout_quote.card_amount|floatformat:2 }}</strong>
+            </p>
+
+            <p>Tips are added separately.</p>
+
+            <form id="payment-preview-form" method="post" action="{% url 'submit_payment' order.pk %}">
+                {% csrf_token %}
+                    <input type="hidden" name="expected_cash_amount" value="{{ checkout_quote.cash_amount|floatformat:'2u' }}">
+                    <input type="hidden" name="expected_card_amount" value="{{ checkout_quote.card_amount|floatformat:'2u' }}">
                 <fieldset>
                     <legend>Payment method</legend>
                     <label><input type="radio" name="payment_method" value="cash" checked> Cash</label>
@@ -116,24 +166,27 @@
                 </fieldset>
 
                 <label for="payment-tip">Tip amount ($)</label>
-                <input id="payment-tip" name="tip" type="number" min="0" step="0.01" value="0.00" required>
+                <input id="payment-tip" name="tip_amount" type="number" min="0" max="99999999.99" step="0.01" value="0.00" required>
 
                 <p>After payment is recorded, this order will close and the table will become available.</p>
-                <button type="submit">Preview payment confirmation</button>
+                <button type="submit">Record payment and close order</button>
                 <p id="payment-feedback" role="status" aria-live="polite"></p>
             </form>
         </dialog>
+    {% endif %}
 
+    {% if can_edit %}
         <form id="order-note-form" method="post" action="{% url 'save_order_note' order.pk %}" hidden>{% csrf_token %}</form>
     {% endif %}
 {% endblock %}
 
 {% block scripts %}
-    {% if order.status == 'open' %}
+    {% if can_edit %}
         <script src="{% static 'core/js/order_builder.js' %}?v=edit-12" defer></script>
-    {% endif %}
-    <script src="{% static 'core/js/payment_preview.js' %}" defer></script>
-    {% if order.status == 'open' %}
         <script src="{% static 'core/js/order_note.js' %}" defer></script>
+    {% endif %}
+
+    {% if can_pay %}
+        <script src="{% static 'core/js/payment_preview.js' %}" defer></script>
     {% endif %}
 {% endblock %}

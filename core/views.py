@@ -1,3 +1,4 @@
+from .time_clock import get_today_clock_record, clock_in, clock_out
 from django.contrib.auth.decorators import login_required
 from django.db import transaction, IntegrityError
 from django.db.models import Prefetch
@@ -6,6 +7,9 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 from .models import DiningTable, Employee, TableOrder, MenuItem
+from .payment_permissions import checkout_visible_orders, authorize_payment
+from .payments import can_edit_order, get_payment, get_checkout_quote
+from django.core.exceptions import PermissionDenied
 from .special_requests import (
     add_line_items, get_menu, get_order_lines, get_order_total, get_removed_items, get_subtotals, insert_order,
     remove_one_item, get_closed_orders, get_today
@@ -25,7 +29,7 @@ def visible_orders(user):
 @login_required
 @never_cache
 def home(request):
-    orders = visible_orders(request.user).filter(status=TableOrder.Status.OPEN)
+    orders = checkout_visible_orders(request.user).filter(status=TableOrder.Status.OPEN)
     tables = DiningTable.objects.filter(orders__in=orders).distinct().prefetch_related(
         Prefetch(
             "orders",
@@ -33,7 +37,18 @@ def home(request):
             to_attr="active_orders",
         )
     )
-    return render(request, "server/active_tables.html", {"active_tables": tables})
+
+    employee = Employee.objects.filter(user=request.user).first()
+    clock_record = (
+        get_today_clock_record(employee.pk)
+        if employee else None
+    )
+
+    return render(request, "server/active_tables.html", {
+        "active_tables": tables,
+        "clock_record": clock_record,
+        "clock_employee_exists": employee is not None,
+    })
 
 
 @login_required
@@ -58,9 +73,37 @@ def available_tables(request):
 @never_cache
 def order_detail(request, pk):
     order = get_object_or_404(
-        visible_orders(request.user).select_related("table", "employee"), pk=pk
+        checkout_visible_orders(request.user).select_related(
+            "table", "employee"
+        ),
+        pk=pk,
     )
+
+    payment = get_payment(order.pk)
+    is_open = order.status == TableOrder.Status.OPEN
+
+    can_edit = (
+        is_open
+        and payment is None
+        and visible_orders(request.user).filter(pk=pk).exists()
+    )
+
+    can_pay = False
+
+    try:
+        authorize_payment(request.user, order)
+        can_pay = is_open
+    except PermissionDenied:
+        pass
+
+    quote = (
+        get_checkout_quote(order.pk)
+        if can_pay and payment is None
+        else None
+    )
+
     items_total, removed_total = get_subtotals(order.pk)
+
     return render(request, "server/order_details.html", {
         "order": order,
         "line_items": get_order_lines(order.pk),
@@ -69,7 +112,12 @@ def order_detail(request, pk):
         "removed_total": removed_total,
         "items_total": items_total,
         "order_total": get_order_total(order.pk),
-        "menu": get_menu() if order.status == TableOrder.Status.OPEN else [],
+        "menu": get_menu() if can_edit else [],
+        "payment": payment,
+        "checkout_quote": quote,
+        "can_edit": can_edit,
+        "can_pay": can_pay and payment is None,
+        "can_retry_close": can_pay and payment is not None,
     })
 
 
@@ -78,8 +126,10 @@ def order_detail(request, pk):
 def remove_item(request, pk, line_item_id):
     """Take one unit of a line item off an open order."""
     order = get_object_or_404(visible_orders(request.user), pk=pk)
-    if order.status != TableOrder.Status.OPEN:
-        return HttpResponseBadRequest("Items cannot be removed after payment.")
+    if not can_edit_order(order):
+        return HttpResponseBadRequest(
+            "Items cannot be removed from paid or closed orders."
+        )
     if not any(line["line_item_id"] == line_item_id for line in get_order_lines(order.pk)):
         return HttpResponseBadRequest("That item is not on this order.")
     employee = Employee.objects.filter(user=request.user).first()
@@ -114,8 +164,10 @@ def read_items(request):
 @require_POST
 def add_items(request, pk):
     order = get_object_or_404(visible_orders(request.user), pk=pk)
-    if order.status != TableOrder.Status.OPEN:
-        return HttpResponseBadRequest("Cannot add items to a closed order.")
+    if not can_edit_order(order):
+        return HttpResponseBadRequest(
+            "Items cannot be added to paid or closed orders."
+        )
     items, error = read_items(request)
     if error:
         return HttpResponseBadRequest(error)
@@ -184,3 +236,42 @@ def order_history(request):
         "orders": get_closed_orders(user_id, day),
         "selected_date": day,
     })
+
+
+@login_required
+@require_POST
+def employee_clock_in(request):
+    employee = Employee.objects.filter(user=request.user).first()
+
+    if employee is None:
+        messages.error(request, "Your login is not linked to an employee.")
+        return redirect("home")
+
+    try:
+        clock_in(employee.pk)
+        messages.success(request, "You have successfully clocked in.")
+    except IntegrityError:
+        messages.error(
+            request,
+            "A clock record already exists for you today. "
+            "You can only clock in once per day."
+        )
+
+    return redirect("home")
+
+
+@login_required
+@require_POST
+def employee_clock_out(request):
+    employee = Employee.objects.filter(user=request.user).first()
+
+    if employee is None:
+        messages.error(request, "Your login is not linked to an employee.")
+        return redirect("home")
+
+    if clock_out(employee.pk):
+        messages.success(request, "You have successfully clocked out.")
+    else:
+        messages.error(request, "You are not currently clocked in.")
+
+    return redirect("home")

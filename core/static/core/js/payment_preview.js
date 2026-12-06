@@ -1,9 +1,12 @@
-// UI demonstration only: no payment requests or order-status changes.
+// Payment modal and submission controls.
 const paymentDialog = document.querySelector("#payment-dialog");
 
 if (paymentDialog) {
     const paymentForm = document.querySelector("#payment-preview-form");
     const feedback = document.querySelector("#payment-feedback");
+    const submitButton = paymentForm.querySelector('button[type="submit"]');
+    const cancelButton = document.querySelector("#cancel-payment");
+    let submitting = false;
 
     document.querySelector("#open-payment").addEventListener("click", () => {
         paymentForm.reset();
@@ -11,7 +14,7 @@ if (paymentDialog) {
         paymentDialog.showModal();
     });
 
-    document.querySelector("#cancel-payment").addEventListener("click", () => {
+    cancelButton.addEventListener("click", () => {
         paymentDialog.close();
     });
 
@@ -20,14 +23,28 @@ if (paymentDialog) {
     });
 
     paymentForm.addEventListener("submit", event => {
-        event.preventDefault();
-        if (!paymentForm.reportValidity()) return;
+        if (submitting || !paymentForm.reportValidity()) {
+            event.preventDefault();
+            return;
+        }
+
         const tip = document.querySelector("#payment-tip").valueAsNumber;
-        if (!Number.isFinite(tip) || tip < 0) return;
-        const method = new FormData(paymentForm).get("payment_method");
-        const amount = new Intl.NumberFormat("en-US", {
-            style: "currency", currency: "USD",
-        }).format(tip);
-        feedback.textContent = `Preview: ${method} payment with a ${amount} tip. Nothing was charged or saved; this table remains active.`;
+
+        if (!Number.isFinite(tip) || tip < 0) {
+            event.preventDefault();
+            feedback.textContent = "Enter a valid tip amount.";
+            return;
+        }
+
+        submitting = true;
+        submitButton.disabled = true;
+        cancelButton.disabled = true;
+        feedback.textContent = "Recording payment...";
+    });
+
+    paymentDialog.addEventListener("cancel", event => {
+        if (submitting) {
+            event.preventDefault();
+        }
     });
 }

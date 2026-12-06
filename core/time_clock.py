@@ -1,0 +1,85 @@
+from django.db import connection, transaction, IntegrityError
+
+
+def get_today_clock_record(employee_id):
+    """Get this employee's latest clock record for today."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT DATE(clock_in), clock_in, clock_out
+            FROM clock_time
+            WHERE DATE(clock_in) = CURDATE()
+              AND employee_id = %s
+            ORDER BY clock_in DESC
+            LIMIT 1
+            """,
+            [employee_id],
+        )
+        row = cursor.fetchone()
+
+    if row is None:
+        return None
+
+    return {
+        "day": row[0],
+        "start": row[1],
+        "end": row[2],
+    }
+
+
+def clock_in(employee_id):
+    """Create one clock record per employee per day."""
+    with transaction.atomic():
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT id
+                FROM employee
+                WHERE id = %s
+                FOR UPDATE
+                """,
+                [employee_id],
+            )
+
+            cursor.execute(
+                """
+                SELECT shift_id
+                FROM clock_time
+                WHERE employee_id = %s
+                  AND DATE(clock_in) = CURDATE()
+                LIMIT 1
+                FOR UPDATE
+                """,
+                [employee_id],
+            )
+
+            if cursor.fetchone() is not None:
+                raise IntegrityError(
+                    "A clock record already exists for today."
+                )
+
+            cursor.execute(
+                """
+                INSERT INTO clock_time (employee_id, clock_in)
+                VALUES (%s, CURRENT_TIMESTAMP)
+                """,
+                [employee_id],
+            )
+
+
+def clock_out(employee_id):
+    """Save the clock-out timestamp for an active clock record."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            UPDATE clock_time
+            SET clock_out = CURRENT_TIMESTAMP
+            WHERE DATE(clock_in) = CURDATE()
+              AND employee_id = %s
+              AND clock_out IS NULL
+            ORDER BY clock_in DESC
+            LIMIT 1
+            """,
+            [employee_id],
+        )
+        return cursor.rowcount == 1
