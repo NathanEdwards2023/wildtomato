@@ -132,7 +132,7 @@ def remove_item(request, pk, line_item_id):
         )
     if not any(line["line_item_id"] == line_item_id for line in get_order_lines(order.pk)):
         return HttpResponseBadRequest("That item is not on this order.")
-    employee = Employee.objects.filter(user=request.user).first()
+    employee = Employee.objects.filter(user=request.user, active=True).first()
     if employee is None:
         return HttpResponseBadRequest("Your login is not linked to an employee.")
     remove_one_item(line_item_id, employee.pk)

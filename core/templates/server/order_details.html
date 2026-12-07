@@ -4,6 +4,9 @@
 {% block title %}Order #{{ order.pk }}{% endblock %}
 
 {% block content %}
+    {% for message in messages %}
+        <p role="status">{{ message }}</p>
+    {% endfor %}
     <a href="{% url 'home' %}">&larr; Active tables</a>
 
     <div class="page-heading">
@@ -131,8 +134,8 @@
         <dialog id="payment-dialog" aria-labelledby="payment-title" aria-describedby="payment-preview-note">
             <div class="builder-heading">
                 <div>
-                    <p class="eyebrow">{{ order.table.name }} · ORDER #{{ order.pk }}</p>
-                    <h2 id="payment-title">Take payment</h2>
+                    <p class="eyebrow">{{ order.table.name }} &middot; ORDER #{{ order.pk }}</p>
+                    <h2 id="payment-title">Record payment</h2>
                 </div>
                 <button type="button" id="cancel-payment">Back to order</button>
             </div>

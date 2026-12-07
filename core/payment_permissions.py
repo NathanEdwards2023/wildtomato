@@ -18,6 +18,10 @@ def authorize_payment(user, order):
     if employee is None:
         raise PermissionDenied("An active employee account is required.")
 
+    # Superusers bypass role/group restrictions; the employee identifies the actor.
+    if user.is_superuser:
+        return employee
+
     if not user.has_perm("core.take_payments"):
         raise PermissionDenied("Payment permission is required.")
 
