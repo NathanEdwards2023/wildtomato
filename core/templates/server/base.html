@@ -1,4 +1,4 @@
-{% load static %}
+{% load static role_tags %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -23,6 +23,9 @@
         <a class="header-tables" href="{% url 'home' %}">Active Tables</a>
         <a class="header-tables" href="{% url 'full_menu' %}">Menu</a>
         <a class="header-tables" href="{% url 'order_history' %}">History</a>
+        {% if user|in_role:"Owner" and perms.core.access_owner_dashboard and perms.core.view_sales_data %}
+            <a class="header-tables" href="{% url 'owner_dashboard' %}">Owner Dashboard</a>
+        {% endif %}
 
 
         {% if user.is_superuser %}
