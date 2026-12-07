@@ -1,42 +1,119 @@
-"""GP557-34: use the shared database's payment table and procedure."""
 from django.db import connection
+from .models import TableOrder
 
+
+def get_checkout_quote(order_number):
+    """Return the cash and card totals before tip."""
+
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT subtotal,
+                   card_fee_for(subtotal, 1),
+                   subtotal + card_fee_for(subtotal, 1)
+            FROM v_order_totals
+            WHERE number = %s
+            """,
+            [order_number],
+        )
+
+        row = cursor.fetchone()
+
+    if row is None:
+        return None
+
+    return {
+        "subtotal": row[0],
+        "cash_amount": row[0],
+        "card_fee": row[1],
+        "card_amount": row[2],
+    }
 
 def get_payment(order_number):
+    """Return the existing payment receipt, if one exists."""
+
     with connection.cursor() as cursor:
         cursor.execute(
-            "SELECT p.method, p.amount, p.tip_amount, p.paid_at, "
-            "CONCAT(e.first_name, ' ', e.last_name) AS recorded_by "
-            "FROM payment p JOIN employee e ON e.id = p.recorded_by "
-            "WHERE p.order_number = %s", [order_number],
+            """
+            SELECT payment_id,
+                   order_number,
+                   method,
+                   amount,
+                   tip_amount,
+                   paid_at,
+                   recorded_by
+            FROM payment
+            WHERE order_number = %s
+            """,
+            [order_number],
         )
+
         row = cursor.fetchone()
-        return dict(zip([col[0] for col in cursor.description], row)) if row else None
 
+    if row is None:
+        return None
 
-def payment_amounts(order_number):
-    with connection.cursor() as cursor:
-        cursor.execute(
-            "SELECT subtotal, subtotal + card_fee_for(subtotal, 1) "
-            "FROM v_order_totals WHERE number = %s", [order_number],
-        )
-        cash, card = cursor.fetchone()
-        return {"cash": cash, "card": card}
-
+    return {
+        "payment_id": row[0],
+        "order_number": row[1],
+        "method": row[2],
+        "amount": row[3],
+        "tip_amount": row[4],
+        "paid_at": row[5],
+        "recorded_by": row[6],
+    }
 
 def record_payment(order_number, method, amount, tip, employee_id):
-    # This procedure owns its transaction; do not wrap it in transaction.atomic().
-    with connection.cursor() as cursor:
-        cursor.execute("CALL record_payment(%s, %s, %s, %s, %s)",
-                       [order_number, method, amount, tip, employee_id])
-        while cursor.nextset():
-            pass
+    """Record a payment using the V5 stored procedure."""
 
+    if connection.in_atomic_block or not connection.get_autocommit():
+        raise RuntimeError(
+            "record_payment must run outside a transaction."
+        )
 
-def close_paid_order(order_number):
-    """GP557-38: the procedure locks the order and verifies full payment."""
-    # The procedure commits its own transaction.
     with connection.cursor() as cursor:
-        cursor.execute("CALL close_order(%s)", [order_number])
+        cursor.execute(
+            "CALL record_payment(%s, %s, %s, %s, %s)",
+            [order_number, method, amount, tip, employee_id],
+        )
+
+        row = cursor.fetchone()
+
+        # Consume all remaining result sets.
         while cursor.nextset():
-            pass
+            if cursor.description is not None:
+                cursor.fetchall()
+
+    if row is None:
+        raise RuntimeError("No payment ID was returned.")
+
+    return row[0]
+
+def close_order(order_number):
+    """Close a paid order using the V5 stored procedure."""
+
+    if connection.in_atomic_block or not connection.get_autocommit():
+        raise RuntimeError(
+            "close_order must run outside a transaction."
+        )
+
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "CALL close_order(%s)",
+            [order_number],
+        )
+
+        if cursor.description is not None:
+            cursor.fetchall()
+
+        while cursor.nextset():
+            if cursor.description is not None:
+                cursor.fetchall()
+
+def can_edit_order(order):
+    """Only open orders without a payment can be edited."""
+
+    if order.status != TableOrder.Status.OPEN:
+        return False
+
+    return get_payment(order.pk) is None
