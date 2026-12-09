@@ -70,6 +70,12 @@
                         <button type="submit">Clock Out</button>
                     </form>
                 {% endif %}
+
+            {% else %}
+                <form method="post" action="{% url 'clock_in' %}">
+                    {% csrf_token %}
+                    <button type="submit">Start New Shift Today</button>
+                </form>
             {% endif %}
         {% endif %}
     </section>

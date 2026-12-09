@@ -301,14 +301,15 @@ def employee_clock_in(request):
         return redirect("timekeeping")
 
     try:
+        new_shift = get_today_clock_record(employee.pk) is not None
         clock_in(employee.pk)
-        messages.success(request, "You have successfully clocked in.")
-    except IntegrityError:
-        messages.error(
+        messages.success(
             request,
-            "A clock record already exists for you today. "
-            "You can only clock in once per day."
+            "You have started a new shift." if new_shift
+            else "You have successfully clocked in.",
         )
+    except IntegrityError:
+        messages.error(request, "You are already clocked in.")
 
     return redirect("timekeeping")
 
