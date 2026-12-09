@@ -1,0 +1,61 @@
+{% extends "server/base.html" %}
+
+{% block title %}Timekeeping{% endblock %}
+
+{% block content %}
+    {% if messages %}
+        <div class="messages" role="status" aria-live="polite">
+            {% for message in messages %}
+                <p class="message {{ message.tags }}">{{ message }}</p>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <div class="page-heading">
+        <div>
+            <p class="eyebrow">YOUR SHIFT</p>
+            <h1>Timekeeping</h1>
+        </div>
+    </div>
+
+    <section class="table-card clock-card" aria-label="Employee time clock">
+        <h2>Time Clock</h2>
+
+        {% if not clock_employee_exists %}
+            <p>Your login is not linked to an employee account.</p>
+
+        {% else %}
+            <dl>
+                <dt>Status</dt>
+                <dd>
+                    {% if not clock_record %}Not clocked in today
+                    {% elif not clock_record.end %}Clocked in
+                    {% else %}Shift completed{% endif %}
+                </dd>
+
+                {% if clock_record %}
+                    <dt>Clock-in time</dt>
+                    <dd>{{ clock_record.start|date:"g:i A" }}</dd>
+                {% endif %}
+
+                {% if clock_record.end %}
+                    <dt>Clock-out time</dt>
+                    <dd>{{ clock_record.end|date:"g:i A" }}</dd>
+                {% endif %}
+            </dl>
+
+            {% if not clock_record %}
+                <form method="post" action="{% url 'clock_in' %}">
+                    {% csrf_token %}
+                    <button type="submit">Clock In</button>
+                </form>
+
+            {% elif not clock_record.end %}
+                <form method="post" action="{% url 'clock_out' %}">
+                    {% csrf_token %}
+                    <button type="submit">Clock Out</button>
+                </form>
+            {% endif %}
+        {% endif %}
+    </section>
+{% endblock %}

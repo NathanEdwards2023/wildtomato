@@ -22,6 +22,14 @@ p { line-height: 1.6; color: #586454; }
 .button:hover, button:hover { background: #edf1e9; }
 .table-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); gap: 20px; }
 .table-card { background: white; padding: 24px; border: 1px solid #dddcd4; border-radius: 14px; }
+.messages { display: grid; gap: 12px; margin-bottom: 24px; }
+.message { margin: 0; padding: 14px 18px; border: 1px solid #dddcd4; border-left-width: 5px; border-radius: 10px; background: white; color: #243b2a; font-weight: 600; }
+.message.success { background: #eaf2e5; border-color: #b9d3b0; border-left-color: #467a51; color: #315d3a; }
+.message.error { background: #fbeceb; border-color: #efc4c0; border-left-color: #a62c23; color: #8a241d; }
+.message.warning { background: #fdf4e3; border-color: #ecd6a8; border-left-color: #b7791f; color: #7a5212; }
+.clock-card h2 { margin-bottom: 24px; }
+.clock-card dl { grid-template-columns: 130px 1fr; }
+.clock-card form, .clock-card > button { margin-top: 24px; }
 .card-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
 .badge { background: #eaf2e5; color: #315d3a; font-size: 13px; font-weight: 650; padding: 6px 12px; border-radius: 30px; }
 .order-link { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 16px 0; border-top: 1px solid #eeeee7; text-decoration: none; }

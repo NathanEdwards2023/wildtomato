@@ -11,36 +11,6 @@
     </div>
         {% endif %}
 
-    <section class="clock-panel" aria-label="Employee time clock">
-        <h2>Time Clock</h2>
-
-        {% if not clock_employee_exists %}
-            <p>Your login is not linked to an employee account.</p>
-
-        {% elif not clock_record %}
-            <p>Status: Not clocked in today.</p>
-
-            <form method="post" action="{% url 'clock_in' %}">
-                {% csrf_token %}
-                <button type="submit">Clock In</button>
-            </form>
-
-        {% elif clock_record.start and not clock_record.end %}
-            <p>Status: Clocked in</p>
-            <p>Clock-in time: {{ clock_record.start|date:"g:i A" }}</p>
-
-            <form method="post" action="{% url 'clock_out' %}">
-                {% csrf_token %}
-                <button type="submit">Clock Out</button>
-            </form>
-
-        {% else %}
-            <p>Status: Shift completed</p>
-            <p>Clock-in time: {{ clock_record.start|date:"g:i A" }}</p>
-            <p>Clock-out time: {{ clock_record.end|date:"g:i A" }}</p>
-        {% endif %}
-    </section>
-
     <div class="page-heading">
         <div>
             <p class="eyebrow">YOUR FLOOR</p>

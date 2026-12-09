@@ -38,14 +38,22 @@ def home(request):
         )
     )
 
+    return render(request, "server/active_tables.html", {
+        "active_tables": tables,
+    })
+
+
+@login_required
+@never_cache
+def timekeeping(request):
+    """Today's clock-in/clock-out status for the logged-in employee."""
     employee = Employee.objects.filter(user=request.user).first()
     clock_record = (
         get_today_clock_record(employee.pk)
         if employee else None
     )
 
-    return render(request, "server/active_tables.html", {
-        "active_tables": tables,
+    return render(request, "server/timekeeping.html", {
         "clock_record": clock_record,
         "clock_employee_exists": employee is not None,
     })
@@ -245,7 +253,7 @@ def employee_clock_in(request):
 
     if employee is None:
         messages.error(request, "Your login is not linked to an employee.")
-        return redirect("home")
+        return redirect("timekeeping")
 
     try:
         clock_in(employee.pk)
@@ -257,7 +265,7 @@ def employee_clock_in(request):
             "You can only clock in once per day."
         )
 
-    return redirect("home")
+    return redirect("timekeeping")
 
 
 @login_required
@@ -267,11 +275,11 @@ def employee_clock_out(request):
 
     if employee is None:
         messages.error(request, "Your login is not linked to an employee.")
-        return redirect("home")
+        return redirect("timekeeping")
 
     if clock_out(employee.pk):
         messages.success(request, "You have successfully clocked out.")
     else:
         messages.error(request, "You are not currently clocked in.")
 
-    return redirect("home")
+    return redirect("timekeeping")

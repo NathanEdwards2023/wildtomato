@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}Active tables{% endblock %} | Wild Tomato</title>
-    <link rel="stylesheet" href="{% static 'core/css/dashboard.css' %}?v=admin-dashboard-1">
+    <link rel="stylesheet" href="{% static 'core/css/dashboard.css' %}?v=ui-menu-changes">
     {% if user.is_superuser %}
         <link rel="stylesheet" href="{% static 'core/css/admin_dashboard.css' %}">
     {% endif %}
@@ -19,6 +19,7 @@
             <small>{% if user.is_superuser %}ADMIN DASHBOARD{% else %}SERVER DASHBOARD{% endif %}</small>
         </a>
 
+        <a class="header-tables" href="{% url 'timekeeping' %}">Timekeeping</a>
         <a class="header-tables" href="{% url 'available_tables' %}">Open Tables</a>
         <a class="header-tables" href="{% url 'home' %}">Active Tables</a>
         <a class="header-tables" href="{% url 'full_menu' %}">Menu</a>

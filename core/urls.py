@@ -14,6 +14,7 @@ urlpatterns = [
     path("orders/<int:pk>/note/", save_order_note, name="save_order_note"),
     path("login/", LoginView.as_view(template_name="accounts/login.html", redirect_authenticated_user=True), name="login"),
     path("logout/", LogoutView.as_view(), name="logout"),
+    path("timekeeping/", views.timekeeping, name="timekeeping"),
     path("clock-in/", views.employee_clock_in, name="clock_in"),
     path("clock-out/", views.employee_clock_out, name="clock_out"),
     path('menu/', views.full_menu, name='full_menu'),
