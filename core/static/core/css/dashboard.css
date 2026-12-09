@@ -6,6 +6,15 @@ header { background: white; border-bottom: 1px solid #dddcd4; padding: 22px max(
 .brand small { font-size: 10px; letter-spacing: 2px; }
 .header-tables { flex: 0 0 auto; text-decoration: none; font-size: 24px; font-weight: 800; white-space: nowrap; align-self: flex-start; }
 .header-tables:hover { color: #a62c23; }
+.nav-dropdown { position: relative; flex: 0 0 auto; align-self: flex-start; }
+.nav-dropdown > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+.nav-dropdown > summary::-webkit-details-marker { display: none; }
+.nav-dropdown > summary::after { content: ""; width: 8px; height: 8px; border-right: 3px solid currentColor; border-bottom: 3px solid currentColor; transform: translateY(-3px) rotate(45deg); transition: transform 0.15s; }
+.nav-dropdown[open] > summary { color: #a62c23; }
+.nav-dropdown[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
+.nav-dropdown-menu { position: absolute; top: calc(100% + 10px); left: 0; z-index: 20; min-width: 200px; display: flex; flex-direction: column; padding: 8px; background: white; border: 1px solid #dddcd4; border-radius: 10px; box-shadow: 0 10px 24px rgba(36, 59, 42, 0.12); }
+.nav-dropdown-menu a { padding: 10px 14px; border-radius: 6px; text-decoration: none; font-size: 17px; font-weight: 650; white-space: nowrap; }
+.nav-dropdown-menu a:hover { background: #edf1e9; color: #a62c23; }
 .account { margin-left: auto; display: flex; flex-wrap: wrap; min-width: 0; align-items: center; gap: 20px; }
 .account > span { overflow-wrap: anywhere; min-width: 0; }
 .dashboard-tabs { display: flex; flex-wrap: wrap; gap: 16px; }

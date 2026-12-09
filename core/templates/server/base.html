@@ -20,8 +20,15 @@
         </a>
 
         <a class="header-tables" href="{% url 'timekeeping' %}">Timekeeping</a>
-        <a class="header-tables" href="{% url 'available_tables' %}">Open Tables</a>
-        <a class="header-tables" href="{% url 'home' %}">Active Tables</a>
+
+        <details class="nav-dropdown">
+            <summary class="header-tables">Tables</summary>
+            <div class="nav-dropdown-menu">
+                <a href="{% url 'home' %}">Active Tables</a>
+                <a href="{% url 'available_tables' %}">Open Tables</a>
+            </div>
+        </details>
+
         <a class="header-tables" href="{% url 'full_menu' %}">Menu</a>
         <a class="header-tables" href="{% url 'order_history' %}">History</a>
 
@@ -43,6 +50,22 @@
     <main id="main">
         {% block content %}{% endblock %}
     </main>
+
+    <script>
+        // Close the Tables dropdown on an outside click or Escape.
+        document.addEventListener("click", (event) => {
+            document.querySelectorAll(".nav-dropdown[open]").forEach((menu) => {
+                if (!menu.contains(event.target)) menu.removeAttribute("open");
+            });
+        });
+        document.addEventListener("keydown", (event) => {
+            if (event.key !== "Escape") return;
+            document.querySelectorAll(".nav-dropdown[open]").forEach((menu) => {
+                menu.removeAttribute("open");
+                menu.querySelector("summary").focus();
+            });
+        });
+    </script>
 
     {% block scripts %}{% endblock %}
 </body>
