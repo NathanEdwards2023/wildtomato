@@ -4,9 +4,16 @@
 {% block title %}Order #{{ order.pk }}{% endblock %}
 
 {% block content %}
-    {% for message in messages %}
-        <p role="status">{{ message }}</p>
-    {% endfor %}
+    {% if messages or clock_in_required %}
+        <div class="messages" role="status" aria-live="polite">
+            {% for message in messages %}
+                <p class="message {{ message.tags }}">{{ message }}</p>
+            {% endfor %}
+            {% if clock_in_required %}
+                <p class="message warning">You are not clocked in. <a href="{% url 'timekeeping' %}">Clock in</a> to edit this order or take payment.</p>
+            {% endif %}
+        </div>
+    {% endif %}
     <a href="{% url 'home' %}">&larr; Active tables</a>
 
     <div class="page-heading">

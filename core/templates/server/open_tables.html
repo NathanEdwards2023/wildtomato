@@ -8,6 +8,17 @@
 {% endblock %}
 
 {% block content %}
+    {% if messages or not clocked_in %}
+        <div class="messages" role="status" aria-live="polite">
+            {% for message in messages %}
+                <p class="message {{ message.tags }}">{{ message }}</p>
+            {% endfor %}
+            {% if not clocked_in %}
+                <p class="message warning">You are not clocked in. <a href="{% url 'timekeeping' %}">Clock in</a> to assign tables.</p>
+            {% endif %}
+        </div>
+    {% endif %}
+
     <div class="page-heading">
         <div>
             <p class="eyebrow">YOUR FLOOR</p>
@@ -18,13 +29,7 @@
         <a class="button" href="{% url 'available_tables' %}">Refresh tables</a>
     </div>
 
-    {% for message in messages %}
-        <div class="flash-message" role="status">
-            <strong>&#10003; {{ message }}</strong>
-        </div>
-    {% endfor %}
-
-    {% if request.user.is_superuser %}
+    {% if request.user.is_superuser and clocked_in %}
         <div class="table-card">
             <label for="assign-employee">Assign tables to</label>
             <select id="assign-employee" name="employee_id" form="add-items-form" required>
@@ -35,6 +40,7 @@
                     </option>
                 {% endfor %}
             </select>
+            <small>Only employees who are clocked in are listed.</small>
         </div>
     {% endif %}
 
@@ -48,9 +54,11 @@
                     <span class="badge">Available</span>
                 </div>
                 <p>{{ table.seats }} seat{{ table.seats|pluralize }}</p>
-                <button class="select-table" type="button" data-table-id="{{ table.pk }}" data-table-name="{{ table.name }}">
-                    Assign {{ table.name }} &rarr;
-                </button>
+                {% if clocked_in %}
+                    <button class="select-table" type="button" data-table-id="{{ table.pk }}" data-table-name="{{ table.name }}">
+                        Assign {{ table.name }} &rarr;
+                    </button>
+                {% endif %}
             </article>
         {% empty %}
             <div class="empty-state">

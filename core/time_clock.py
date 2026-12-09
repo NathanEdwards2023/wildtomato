@@ -83,3 +83,23 @@ def clock_out(employee_id):
             [employee_id],
         )
         return cursor.rowcount == 1
+
+
+def clocked_in_employee_ids():
+    """IDs of employees with a shift started today and not yet clocked out."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT DISTINCT employee_id
+            FROM clock_time
+            WHERE DATE(clock_in) = CURDATE()
+              AND clock_out IS NULL
+            """
+        )
+        return {row[0] for row in cursor.fetchall()}
+
+
+def is_clocked_in(employee_id):
+    """True if the employee has a shift started today and not yet clocked out."""
+    record = get_today_clock_record(employee_id)
+    return record is not None and record["end"] is None

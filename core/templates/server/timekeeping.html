@@ -3,11 +3,22 @@
 {% block title %}Timekeeping{% endblock %}
 
 {% block content %}
-    {% if messages %}
+    {% if messages or open_orders %}
         <div class="messages" role="status" aria-live="polite">
             {% for message in messages %}
                 <p class="message {{ message.tags }}">{{ message }}</p>
             {% endfor %}
+
+            {% if open_orders %}
+                <div class="message error">
+                    <p>Close your open tables before clocking out:</p>
+                    <ul>
+                        {% for order in open_orders %}
+                            <li><a href="{% url 'order_detail' order.pk %}">{{ order.table.name }} &middot; Order #{{ order.pk }}</a></li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            {% endif %}
         </div>
     {% endif %}
 
@@ -51,10 +62,14 @@
                 </form>
 
             {% elif not clock_record.end %}
-                <form method="post" action="{% url 'clock_out' %}">
-                    {% csrf_token %}
-                    <button type="submit">Clock Out</button>
-                </form>
+                {% if open_orders %}
+                    <button type="button" disabled>Clock Out</button>
+                {% else %}
+                    <form method="post" action="{% url 'clock_out' %}">
+                        {% csrf_token %}
+                        <button type="submit">Clock Out</button>
+                    </form>
+                {% endif %}
             {% endif %}
         {% endif %}
     </section>

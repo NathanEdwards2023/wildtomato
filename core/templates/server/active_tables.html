@@ -3,11 +3,14 @@
 
 {% block content %}
     <div id="server-floor">
-        {% if messages %}
+        {% if messages or not clocked_in %}
     <div class="messages" role="status" aria-live="polite">
         {% for message in messages %}
             <p class="message {{ message.tags }}">{{ message }}</p>
         {% endfor %}
+        {% if not clocked_in %}
+            <p class="message warning">You are not clocked in. <a href="{% url 'timekeeping' %}">Clock in</a> to modify orders.</p>
+        {% endif %}
     </div>
         {% endif %}
 

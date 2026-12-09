@@ -1,4 +1,4 @@
-from .time_clock import get_today_clock_record, clock_in, clock_out
+from .time_clock import get_today_clock_record, clock_in, clock_out, clocked_in_employee_ids, is_clocked_in
 from django.contrib.auth.decorators import login_required
 from django.db import transaction, IntegrityError
 from django.db.models import Prefetch
@@ -16,6 +16,22 @@ from .special_requests import (
 )
 from datetime import date
 from django.contrib import messages
+
+
+NOT_CLOCKED_IN = "Clock in on the Timekeeping page before opening or changing a table."
+
+
+def user_is_clocked_in(user):
+    """True if this login belongs to an employee who is clocked in right now."""
+    employee = Employee.objects.filter(user=user).first()
+    return employee is not None and is_clocked_in(employee.pk)
+
+
+def open_tables_for(employee):
+    """Open orders assigned to this employee, with their tables."""
+    return TableOrder.objects.filter(
+        employee=employee, status=TableOrder.Status.OPEN
+    ).select_related("table").order_by("order_time", "pk")
 
 
 def visible_orders(user):
@@ -40,6 +56,7 @@ def home(request):
 
     return render(request, "server/active_tables.html", {
         "active_tables": tables,
+        "clocked_in": user_is_clocked_in(request.user),
     })
 
 
@@ -56,6 +73,8 @@ def timekeeping(request):
     return render(request, "server/timekeeping.html", {
         "clock_record": clock_record,
         "clock_employee_exists": employee is not None,
+        # Open tables only block clocking out, so list them only while clocked in.
+        "open_orders": open_tables_for(employee) if clock_record and not clock_record["end"] else [],
     })
 
 
@@ -66,10 +85,16 @@ def available_tables(request):
         status=TableOrder.Status.OPEN
     ).values("table_id")
     tables = DiningTable.objects.exclude(pk__in=occupied_tables)
-    context = {"available_tables": tables, "menu": get_menu()}
+    context = {
+        "available_tables": tables,
+        "menu": get_menu(),
+        "clocked_in": user_is_clocked_in(request.user),
+    }
     if request.user.is_superuser:
+        # Only employees who are on shift can be given a table.
         context["assignable_employees"] = Employee.objects.filter(
-            active=True, role="server", user__isnull=False
+            active=True, role="server", user__isnull=False,
+            pk__in=clocked_in_employee_ids(),
         ).order_by("last_name", "first_name")
         context["my_employee_id"] = (
             Employee.objects.filter(user=request.user)
@@ -104,6 +129,11 @@ def order_detail(request, pk):
     except PermissionDenied:
         pass
 
+    # Editing and taking payment both need the user to be on shift.
+    clock_in_required = (can_edit or can_pay) and payment is None and not user_is_clocked_in(request.user)
+    if clock_in_required:
+        can_edit = can_pay = False
+
     quote = (
         get_checkout_quote(order.pk)
         if can_pay and payment is None
@@ -126,6 +156,7 @@ def order_detail(request, pk):
         "can_edit": can_edit,
         "can_pay": can_pay and payment is None,
         "can_retry_close": can_pay and payment is not None,
+        "clock_in_required": clock_in_required,
     })
 
 
@@ -138,6 +169,9 @@ def remove_item(request, pk, line_item_id):
         return HttpResponseBadRequest(
             "Items cannot be removed from paid or closed orders."
         )
+    if not user_is_clocked_in(request.user):
+        messages.error(request, NOT_CLOCKED_IN)
+        return redirect("order_detail", pk=order.pk)
     if not any(line["line_item_id"] == line_item_id for line in get_order_lines(order.pk)):
         return HttpResponseBadRequest("That item is not on this order.")
     employee = Employee.objects.filter(user=request.user, active=True).first()
@@ -176,6 +210,9 @@ def add_items(request, pk):
         return HttpResponseBadRequest(
             "Items cannot be added to paid or closed orders."
         )
+    if not user_is_clocked_in(request.user):
+        messages.error(request, NOT_CLOCKED_IN)
+        return redirect("order_detail", pk=order.pk)
     items, error = read_items(request)
     if error:
         return HttpResponseBadRequest(error)
@@ -188,6 +225,10 @@ def add_items(request, pk):
 def create_order(request):
     """Assign a table by opening an empty order on it. A superuser assigns it to a chosen
     employee; a server assigns it to themselves. Items are added later from the order page."""
+    if not user_is_clocked_in(request.user):
+        messages.error(request, NOT_CLOCKED_IN)
+        return redirect("available_tables")
+
     table_id = request.POST.get("table_id", "")
     if not table_id.isdigit() or not DiningTable.objects.filter(pk=table_id).exists():
         return HttpResponseBadRequest("Unknown table.")
@@ -207,6 +248,10 @@ def create_order(request):
         employee = Employee.objects.filter(user=request.user).first()
         if employee is None:
             return HttpResponseBadRequest("Your login is not linked to an employee.")
+
+    if not is_clocked_in(employee.pk):
+        messages.error(request, f"{employee} is not clocked in, so they cannot be assigned a table.")
+        return redirect("available_tables")
 
     try:
         number = insert_order(int(table_id), employee.pk)
@@ -275,6 +320,10 @@ def employee_clock_out(request):
 
     if employee is None:
         messages.error(request, "Your login is not linked to an employee.")
+        return redirect("timekeeping")
+
+    if open_tables_for(employee).exists():
+        # Timekeeping shows the open tables in an error banner.
         return redirect("timekeeping")
 
     if clock_out(employee.pk):
