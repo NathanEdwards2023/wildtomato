@@ -8,7 +8,15 @@ if (paymentDialog) {
     const cancelButton = document.querySelector("#cancel-payment");
     let submitting = false;
 
-    document.querySelector("#open-payment").addEventListener("click", () => {
+    const openButton = document.querySelector("#open-payment");
+    const emptyMessage = document.querySelector("#empty-order-message");
+
+    openButton.addEventListener("click", () => {
+        // An order with nothing on it cannot be paid for or closed.
+        if (openButton.hasAttribute("data-empty-order")) {
+            emptyMessage.hidden = false;
+            return;
+        }
         paymentForm.reset();
         feedback.textContent = "";
         paymentDialog.showModal();

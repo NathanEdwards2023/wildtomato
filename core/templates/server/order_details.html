@@ -14,7 +14,11 @@
             {% endif %}
         </div>
     {% endif %}
-    <a href="{% url 'home' %}">&larr; Active tables</a>
+    {% if order.status == 'closed' %}
+        <a href="{% url 'order_history' %}?date={{ order.order_time|date:'Y-m-d' }}">&larr; Order history</a>
+    {% else %}
+        <a href="{% url 'home' %}">&larr; Active tables</a>
+    {% endif %}
 
     <div class="page-heading">
         <div>
@@ -115,13 +119,17 @@
         <form id="add-items-form" method="post" action="{% url 'add_items' order.pk %}" hidden>{% csrf_token %}</form>
     {% endif %}
 
+    {% if can_pay %}
+        <p id="empty-order-message" class="message error checkout-message" role="alert" hidden>Cannot close empty order.</p>
+    {% endif %}
+
     <div class="checkout-actions">
         {% if can_edit %}
             <button type="button" class="select-table" data-table-id="{{ order.table_id }}" data-table-name="{{ order.table.name }}">Edit order / Add items</button>
         {% endif %}
 
         {% if can_pay %}
-            <button type="button" id="open-payment">Close table / Take payment</button>
+            <button type="button" id="open-payment"{% if order_is_empty %} data-empty-order{% endif %}>Close table / Take payment</button>
         {% endif %}
                 {% if can_retry_close %}
             <p>Payment has already been recorded. Do not collect another payment.</p>
@@ -197,6 +205,6 @@
     {% endif %}
 
     {% if can_pay %}
-        <script src="{% static 'core/js/payment_preview.js' %}" defer></script>
+        <script src="{% static 'core/js/payment_preview.js' %}?v=empty-order-1" defer></script>
     {% endif %}
 {% endblock %}

@@ -155,6 +155,8 @@ def order_detail(request, pk):
         "checkout_quote": quote,
         "can_edit": can_edit,
         "can_pay": can_pay and payment is None,
+        # Nothing to charge: no items, or every item was removed.
+        "order_is_empty": quote is None or quote["subtotal"] <= 0,
         "can_retry_close": can_pay and payment is not None,
         "clock_in_required": clock_in_required,
     })
