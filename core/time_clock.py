@@ -28,7 +28,7 @@ def get_today_clock_record(employee_id):
 
 
 def clock_in(employee_id):
-    """Create one clock record per employee per day."""
+    """Start a new shift. Several shifts per day are allowed, but only one can be open."""
     with transaction.atomic():
         with connection.cursor() as cursor:
             cursor.execute(
@@ -47,6 +47,7 @@ def clock_in(employee_id):
                 FROM clock_time
                 WHERE employee_id = %s
                   AND DATE(clock_in) = CURDATE()
+                  AND clock_out IS NULL
                 LIMIT 1
                 FOR UPDATE
                 """,
@@ -54,9 +55,7 @@ def clock_in(employee_id):
             )
 
             if cursor.fetchone() is not None:
-                raise IntegrityError(
-                    "A clock record already exists for today."
-                )
+                raise IntegrityError("This employee is already clocked in.")
 
             cursor.execute(
                 """
@@ -83,3 +82,23 @@ def clock_out(employee_id):
             [employee_id],
         )
         return cursor.rowcount == 1
+
+
+def clocked_in_employee_ids():
+    """IDs of employees with a shift started today and not yet clocked out."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT DISTINCT employee_id
+            FROM clock_time
+            WHERE DATE(clock_in) = CURDATE()
+              AND clock_out IS NULL
+            """
+        )
+        return {row[0] for row in cursor.fetchall()}
+
+
+def is_clocked_in(employee_id):
+    """True if the employee has a shift started today and not yet clocked out."""
+    record = get_today_clock_record(employee_id)
+    return record is not None and record["end"] is None

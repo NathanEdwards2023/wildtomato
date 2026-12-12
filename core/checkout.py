@@ -9,6 +9,8 @@ from django.views.decorators.http import require_POST
 
 from .models import TableOrder
 from .payment_permissions import authorize_payment
+from .time_clock import is_clocked_in
+from .views import NOT_CLOCKED_IN
 from .payments import (
     get_checkout_quote,
     get_payment,
@@ -100,6 +102,10 @@ def submit_payment(request, pk):
 
     if order.status == TableOrder.Status.CLOSED:
         messages.info(request, "This order is already closed.")
+        return redirect("order_detail", pk=pk)
+
+    if not is_clocked_in(employee.pk):
+        messages.error(request, NOT_CLOCKED_IN)
         return redirect("order_detail", pk=pk)
 
     try:
