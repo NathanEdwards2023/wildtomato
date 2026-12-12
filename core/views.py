@@ -1,4 +1,4 @@
-from .time_clock import get_today_clock_record, clock_in, clock_out, clocked_in_employee_ids, is_clocked_in
+from .time_clock import get_today_clock_record, get_recent_pay, clock_in, clock_out, clocked_in_employee_ids, is_clocked_in
 from django.contrib.auth.decorators import login_required
 from django.db import transaction, IntegrityError
 from django.db.models import Prefetch
@@ -75,6 +75,7 @@ def timekeeping(request):
         "clock_employee_exists": employee is not None,
         # Open tables only block clocking out, so list them only while clocked in.
         "open_orders": open_tables_for(employee) if clock_record and not clock_record["end"] else [],
+        "recent_pay": get_recent_pay(employee.pk) if employee else None,
     })
 
 
