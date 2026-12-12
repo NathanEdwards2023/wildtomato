@@ -79,4 +79,27 @@
             {% endif %}
         {% endif %}
     </section>
+
+    {% if recent_pay %}
+        <section class="table-card pay-card" aria-label="Pay for the last 14 days">
+            <h2>Last 14 Days</h2>
+            <table class="line-items history-table">
+                <thead>
+                    <tr>
+                        <th>Period</th>
+                        <th class="num">Hours</th>
+                        <th class="num">Pay</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>{{ recent_pay.start|date:"M j" }} &ndash; {{ recent_pay.end|date:"M j" }}</td>
+                        <td class="num">{{ recent_pay.hours|floatformat:2 }}</td>
+                        <td class="num">${{ recent_pay.pay|floatformat:2 }}</td>
+                    </tr>
+                </tbody>
+            </table>
+            <small>Completed shifts only. A shift still in progress is added when you clock out.</small>
+        </section>
+    {% endif %}
 {% endblock %}
