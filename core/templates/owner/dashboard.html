@@ -1,0 +1,140 @@
+{% load static humanize %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Owner Dashboard | Wild Tomato</title>
+    <link rel="stylesheet" href="{% static 'core/css/owner.css' %}">
+</head>
+<body>
+    <header class="dashboard-header">
+        <div>
+            <h1>Wild Tomato</h1>
+            <p>OWNER DASHBOARD</p>
+        </div>
+
+        <nav class="dashboard-nav" aria-label="Dashboard navigation">
+            <a href="{% url 'home' %}">Restaurant Floor</a>
+
+            <form method="post" action="{% url 'logout' %}">
+                {% csrf_token %}
+                <button type="submit">Log out</button>
+            </form>
+        </nav>
+    </header>
+
+    <main class="dashboard">
+        <section class="dashboard-intro">
+            <h2>Sales overview</h2>
+            <p>Welcome, {{ request.user.username }}.</p>
+        </section>
+
+        <form method="get"
+              action="{% url 'owner_dashboard' %}"
+              class="period-form">
+
+            {{ form.period.label_tag }}
+            {{ form.period }}
+
+            <button type="submit">Apply</button>
+
+            {% if form.errors %}
+                <p class="error" role="alert">
+                    Please select a valid reporting period.
+                </p>
+            {% endif %}
+        </form>
+
+        <p class="reporting-note">
+            Sales include paid, closed orders and are grouped
+            by the date the order was opened.
+            Tips and card fees are reported separately.
+        </p>
+
+        {% if sales %}
+            <section class="metrics" aria-label="Sales metrics">
+                <article class="metric-card">
+                    <h3>Total sales</h3>
+                    <p>${{ sales.total_sales|floatformat:2|intcomma }}</p>
+                </article>
+
+                <article class="metric-card">
+                    <h3>Completed orders</h3>
+                    <p>{{ sales.completed_orders|intcomma }}</p>
+                </article>
+
+                <article class="metric-card">
+                    <h3>Average order value</h3>
+                    <p>${{ sales.average_order_value|floatformat:2|intcomma }}</p>
+                </article>
+
+                <article class="metric-card">
+                    <h3>Total tips</h3>
+                    <p>${{ sales.total_tips|floatformat:2|intcomma }}</p>
+                </article>
+            </section>
+
+            {% if not sales.completed_orders %}
+                <p class="empty-state" role="status">
+                    No completed sales for this reporting period.
+                </p>
+            {% endif %}
+
+            <section class="details-grid">
+                <article class="panel">
+                    <h2>Sales by payment method</h2>
+
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">Method</th>
+                                <th scope="col">Orders</th>
+                                <th scope="col">Sales</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <th scope="row">Cash</th>
+                                <td>{{ sales.cash_orders|intcomma }}</td>
+                                <td>${{ sales.cash_sales|floatformat:2|intcomma }}</td>
+                            </tr>
+                            <tr>
+                                <th scope="row">Card</th>
+                                <td>{{ sales.card_orders|intcomma }}</td>
+                                <td>${{ sales.card_sales|floatformat:2|intcomma }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </article>
+
+                <article class="panel">
+                    <h2>Payment summary</h2>
+
+                    <dl class="payment-summary">
+                        <div>
+                            <dt>Restaurant sales</dt>
+                            <dd>${{ sales.total_sales|floatformat:2|intcomma }}</dd>
+                        </div>
+
+                        <div>
+                            <dt>Card fees</dt>
+                            <dd>${{ sales.total_card_fees|floatformat:2|intcomma }}</dd>
+                        </div>
+
+                        <div>
+                            <dt>Tips</dt>
+                            <dd>${{ sales.total_tips|floatformat:2|intcomma }}</dd>
+                        </div>
+
+                        <div class="total">
+                            <dt>Total collected</dt>
+                            <dd>${{ sales.total_collected|floatformat:2|intcomma }}</dd>
+                        </div>
+                    </dl>
+                </article>
+            </section>
+        {% endif %}
+    </main>
+</body>
+</html>

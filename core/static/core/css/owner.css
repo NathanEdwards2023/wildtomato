@@ -1,0 +1,256 @@
+
+:root {
+    --brand: #8b2424;
+    --brand-dark: #681919;
+    --background: #f5f5f4;
+    --surface: #ffffff;
+    --text: #292524;
+    --muted: #57534e;
+    --border: #e7e5e4;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: var(--background);
+    color: var(--text);
+    font-family: Arial, Helvetica, sans-serif;
+    line-height: 1.5;
+}
+
+.dashboard-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+    padding: 1.25rem 2rem;
+    background: var(--brand);
+    color: white;
+}
+
+.dashboard-header h1 {
+    margin: 0;
+    font-size: 1.6rem;
+}
+
+.dashboard-header p {
+    margin: 0.25rem 0 0;
+    font-size: 0.75rem;
+    letter-spacing: 0.12em;
+}
+
+.dashboard-nav {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.dashboard-nav a {
+    color: white;
+    text-decoration: none;
+}
+
+.dashboard-nav a:hover {
+    text-decoration: underline;
+}
+
+.dashboard-nav form {
+    margin: 0;
+}
+
+.dashboard {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 2rem;
+}
+
+.dashboard-intro h2 {
+    margin: 0;
+    font-size: 1.8rem;
+}
+
+.dashboard-intro p {
+    margin: 0.25rem 0 1.5rem;
+    color: var(--muted);
+}
+
+.period-form {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.period-form label {
+    font-weight: bold;
+}
+
+select,
+button {
+    padding: 0.65rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font: inherit;
+}
+
+select {
+    background: white;
+    color: var(--text);
+}
+
+button {
+    background: var(--brand);
+    color: white;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+button:hover {
+    background: var(--brand-dark);
+}
+
+.dashboard-nav button {
+    border-color: white;
+}
+
+button:focus-visible,
+select:focus-visible,
+a:focus-visible {
+    outline: 3px solid #ca8a04;
+    outline-offset: 3px;
+}
+
+.reporting-note {
+    color: var(--muted);
+    font-size: 0.85rem;
+    margin-bottom: 1.5rem;
+}
+
+.metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.metric-card,
+.panel {
+    padding: 1.5rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.04);
+}
+
+.metric-card h3 {
+    margin: 0 0 0.5rem;
+    color: var(--muted);
+    font-size: 0.9rem;
+    font-weight: normal;
+}
+
+.metric-card p {
+    margin: 0;
+    font-size: 1.75rem;
+    font-weight: bold;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+}
+
+.details-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+.panel h2 {
+    margin: 0 0 1rem;
+    font-size: 1.1rem;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+
+th,
+td {
+    padding: 0.75rem 0.25rem;
+    border-bottom: 1px solid var(--border);
+    text-align: right;
+}
+
+th:first-child {
+    text-align: left;
+}
+
+tbody th {
+    font-weight: normal;
+}
+
+.payment-summary {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.payment-summary div {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.75rem 0;
+}
+
+.payment-summary dd {
+    margin: 0;
+    text-align: right;
+}
+
+.payment-summary .total {
+    border-top: 1px solid var(--border);
+    font-weight: bold;
+}
+
+.error {
+    color: #991b1b;
+    flex-basis: 100%;
+}
+
+.empty-state {
+    color: var(--muted);
+    padding: 1rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+}
+
+@media (max-width: 900px) {
+    .metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .details-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 500px) {
+    .dashboard,
+    .dashboard-header {
+        padding: 1rem;
+    }
+
+    .metrics {
+        grid-template-columns: 1fr;
+    }
+
+    .metric-card,
+    .panel {
+        padding: 1rem;
+    }
+}

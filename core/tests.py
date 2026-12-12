@@ -3,6 +3,10 @@
 Keep each story in its own labeled TestCase section. Within each section,
 group setup/helpers, numbered acceptance criteria, and supporting checks.
 """
+from decimal import Decimal
+from unittest.mock import patch
+
+from django.contrib.auth.models import Group
 from django.contrib.auth import get_user_model
 from django.db import connection
 from django.test import Client, TestCase
@@ -130,3 +134,302 @@ class ServerLoginTests(TestCase):
         self.assertRedirects(self.client.post(reverse("logout")), reverse("login"))
         for target in (reverse("home"), reverse("order_detail", args=[self.orders[0].pk])):
             self.assertEqual(self.client.get(target).status_code, 302)
+# ============================================================================
+# GP557-21 / S1: Owner login and sales dashboard
+# As an owner, I want to log in so that I can see sales data.
+# ============================================================================
+class OwnerLoginTests(TestCase):
+    # --- Setup and helpers ---
+    password = "Test-only-Owner-578!"
+
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+
+        cls.owner = User.objects.create_user(
+            username="test_owner",
+            password=cls.password,
+        )
+
+        cls.server = User.objects.create_user(
+            username="test_server",
+            password=cls.password,
+        )
+
+        cls.manager = User.objects.create_user(
+            username="test_manager",
+            password=cls.password,
+        )
+
+        cls.owner.groups.add(Group.objects.get(name="Owner"))
+        cls.server.groups.add(Group.objects.get(name="Server"))
+        cls.manager.groups.add(Group.objects.get(name="Manager"))
+
+    def login(self, username="test_owner", password=None, **extra):
+        return self.client.post(
+            reverse("login"),
+            {
+                "username": username,
+                "password": self.password if password is None else password,
+                **extra,
+            },
+        )
+
+    def sample_sales(self, period="today"):
+        from .sales import REPORTING_PERIODS
+
+        return {
+            "period": period,
+            "period_label": REPORTING_PERIODS[period],
+            "completed_orders": 2,
+            "total_sales": Decimal("140.00"),
+            "average_order_value": Decimal("70.00"),
+            "total_card_fees": Decimal("4.20"),
+            "total_tips": Decimal("25.00"),
+            "total_collected": Decimal("169.20"),
+            "cash_sales": Decimal("0.00"),
+            "card_sales": Decimal("140.00"),
+            "cash_orders": 0,
+            "card_orders": 2,
+        }
+
+    # --- Acceptance criterion 1: owner login displays sales data ---
+
+    @patch("core.owner_views.get_sales_summary")
+    def test_owner_login_redirects_to_sales_dashboard(self, mock_sales):
+        mock_sales.return_value = self.sample_sales()
+
+        response = self.login()
+
+        self.assertRedirects(
+            response,
+            reverse("owner_dashboard"),
+            fetch_redirect_response=False,
+        )
+
+        response = self.client.get(reverse("owner_dashboard"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "owner/dashboard.html")
+        self.assertContains(response, "140.00")
+        self.assertContains(response, "70.00")
+        self.assertContains(response, "25.00")
+
+        self.assertEqual(
+            response.context["sales"]["completed_orders"],
+            2,
+        )
+
+        mock_sales.assert_called_once_with("today")
+
+    # --- Acceptance criterion 2: servers cannot access owner sales ---
+
+    @patch("core.owner_views.get_sales_summary")
+    def test_server_cannot_access_owner_dashboard(self, mock_sales):
+        response = self.login(username="test_server")
+
+        self.assertRedirects(
+            response,
+            reverse("home"),
+            fetch_redirect_response=False,
+        )
+
+        response = self.client.get(reverse("owner_dashboard"))
+
+        self.assertEqual(response.status_code, 403)
+        mock_sales.assert_not_called()
+
+    # --- Acceptance criterion 3: SQL-like input is safely rejected ---
+
+    @patch("core.owner_views.get_sales_summary")
+    def test_sql_injection_in_login_fields(self, mock_sales):
+        User = get_user_model()
+
+        before = list(User.objects.order_by("pk").values())
+
+        payloads = [
+            "' OR '1'='1",
+            "'; DROP TABLE orders; --",
+        ]
+
+        for payload in payloads:
+            for field in ("username", "password"):
+                with self.subTest(payload=payload, field=field):
+                    credentials = {
+                        "username": "test_owner",
+                        "password": self.password,
+                    }
+
+                    credentials[field] = payload
+
+                    response = self.client.post(
+                        reverse("login"),
+                        credentials,
+                    )
+
+                    self.assertContains(
+                        response,
+                        "Your username or password is incorrect",
+                    )
+
+                    self.assertNotContains(response, "Traceback")
+                    self.assertNotContains(response, "ProgrammingError")
+
+                    self.assertNotIn(
+                        "_auth_user_id",
+                        self.client.session,
+                    )
+
+        self.assertEqual(
+            before,
+            list(User.objects.order_by("pk").values()),
+        )
+
+        mock_sales.assert_not_called()
+
+    @patch("core.owner_views.get_sales_summary")
+    def test_sql_injection_in_reporting_period(self, mock_sales):
+        self.client.force_login(self.owner)
+
+        payloads = [
+            "' OR '1'='1",
+            "'; DROP TABLE orders; --",
+        ]
+
+        for payload in payloads:
+            with self.subTest(payload=payload):
+                response = self.client.get(
+                    reverse("owner_dashboard"),
+                    {"period": payload},
+                )
+
+                self.assertContains(
+                    response,
+                    "Please select a valid reporting period.",
+                    status_code=400,
+                )
+
+                self.assertIsNone(response.context["sales"])
+
+                self.assertNotContains(
+                    response,
+                    "Traceback",
+                    status_code=400,
+                )
+
+                self.assertNotContains(
+                    response,
+                    "ProgrammingError",
+                    status_code=400,
+                )
+
+        mock_sales.assert_not_called()
+
+    # --- Supporting security checks for GP557-21 ---
+
+    @patch("core.owner_views.get_sales_summary")
+    def test_manager_cannot_access_owner_dashboard(self, mock_sales):
+        self.client.force_login(self.manager)
+
+        response = self.client.get(reverse("owner_dashboard"))
+
+        self.assertEqual(response.status_code, 403)
+        mock_sales.assert_not_called()
+
+    @patch("core.owner_views.get_sales_summary")
+    def test_unauthenticated_access_requires_login(self, mock_sales):
+        target = reverse("owner_dashboard")
+
+        response = self.client.get(target)
+
+        self.assertRedirects(
+            response,
+            f"{reverse('login')}?next={target}",
+        )
+
+        mock_sales.assert_not_called()
+
+    @patch("core.owner_views.get_sales_summary")
+    def test_owner_without_required_permission_is_denied(self, mock_sales):
+        group = Group.objects.get(name="Owner")
+
+        permission = group.permissions.get(
+            codename="view_sales_data",
+        )
+
+        group.permissions.remove(permission)
+
+        self.client.force_login(self.owner)
+
+        response = self.client.get(reverse("owner_dashboard"))
+
+        self.assertEqual(response.status_code, 403)
+        mock_sales.assert_not_called()
+
+    @patch("core.owner_views.get_sales_summary")
+    def test_valid_reporting_periods(self, mock_sales):
+        self.client.force_login(self.owner)
+
+        for period in ("today", "7_days", "30_days", "all"):
+            with self.subTest(period=period):
+                mock_sales.reset_mock()
+                mock_sales.return_value = self.sample_sales(period)
+
+                response = self.client.get(
+                    reverse("owner_dashboard"),
+                    {"period": period},
+                )
+
+                self.assertEqual(response.status_code, 200)
+
+                self.assertEqual(
+                    response.context["sales"]["period"],
+                    period,
+                )
+
+                self.assertEqual(
+                    response.context["form"]["period"].value(),
+                    period,
+                )
+
+                mock_sales.assert_called_once_with(period)
+
+    @patch("core.owner_views.get_sales_summary")
+    def test_next_parameter_cannot_bypass_authorization(self, mock_sales):
+        target = reverse("owner_dashboard")
+
+        response = self.login(
+            username="test_server",
+            next=target,
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, target)
+
+        response = self.client.get(target)
+
+        self.assertEqual(response.status_code, 403)
+        mock_sales.assert_not_called()
+
+    def test_external_redirect_is_rejected(self):
+        response = self.login(next="https://example.org/")
+
+        self.assertRedirects(
+            response,
+            reverse("owner_dashboard"),
+            fetch_redirect_response=False,
+        )
+
+    @patch("core.owner_views.get_sales_summary")
+    def test_logout_removes_owner_dashboard_access(self, mock_sales):
+        self.client.force_login(self.owner)
+
+        self.assertRedirects(
+            self.client.post(reverse("logout")),
+            reverse("login"),
+        )
+
+        response = self.client.get(reverse("owner_dashboard"))
+
+        self.assertEqual(response.status_code, 302)
+        mock_sales.assert_not_called()
