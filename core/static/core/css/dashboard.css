@@ -43,6 +43,8 @@ p { line-height: 1.6; color: #586454; }
 .clock-card h2 { margin-bottom: 24px; }
 .clock-card dl { grid-template-columns: 130px 1fr; }
 .clock-card form, .clock-card > button { margin-top: 24px; }
+.pay-card { margin-top: 40px; }
+.pay-card h2 { margin-bottom: 16px; }
 .card-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
 .badge { background: #eaf2e5; color: #315d3a; font-size: 13px; font-weight: 650; padding: 6px 12px; border-radius: 30px; }
 .order-link { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 16px 0; border-top: 1px solid #eeeee7; text-decoration: none; }

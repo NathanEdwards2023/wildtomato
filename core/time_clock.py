@@ -102,3 +102,15 @@ def is_clocked_in(employee_id):
     """True if the employee has a shift started today and not yet clocked out."""
     record = get_today_clock_record(employee_id)
     return record is not None and record["end"] is None
+
+
+def get_recent_pay(employee_id):
+    """Hours and pay for the last 14 days (today included), from the employee_pay procedure."""
+    with connection.cursor() as cursor:
+        # Take the dates from MySQL so they match the clock records.
+        cursor.execute("SELECT CURDATE() - INTERVAL 13 DAY, CURDATE()")
+        start, end = cursor.fetchone()
+        cursor.callproc("employee_pay", [employee_id, start, end])
+        first_name, last_name, hours, pay = cursor.fetchone()
+
+    return {"start": start, "end": end, "hours": hours, "pay": pay}
