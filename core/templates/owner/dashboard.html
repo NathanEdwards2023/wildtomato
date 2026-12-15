@@ -4,14 +4,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Owner Dashboard | Wild Tomato</title>
+    <title>{% if manager %}Manager Reporting{% else %}Owner Dashboard{% endif %} | Wild Tomato</title>
     <link rel="stylesheet" href="{% static 'core/css/owner.css' %}">
 </head>
 <body>
     <header class="dashboard-header">
         <div>
             <h1>Wild Tomato</h1>
-            <p>OWNER DASHBOARD</p>
+            <p>{% if manager %}MANAGER REPORTING{% else %}OWNER DASHBOARD{% endif %}</p>
         </div>
 
         <nav class="dashboard-nav" aria-label="Dashboard navigation">
@@ -31,7 +31,7 @@
         </section>
 
         <form method="get"
-              action="{% url 'owner_dashboard' %}"
+              action="{% if manager %}{% url 'manager_reporting' %}{% else %}{% url 'owner_dashboard' %}{% endif %}"
               class="period-form">
 
             {{ form.period.label_tag }}

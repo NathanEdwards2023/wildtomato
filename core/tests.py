@@ -137,7 +137,8 @@ class ServerLoginTests(TestCase):
 # ============================================================================
 # GP557-21 / S1: Owner login and sales dashboard
 # As an owner, I want to log in so that I can see sales data.
-# ============================================================================
+# ============================================================
+
 class OwnerLoginTests(TestCase):
     # --- Setup and helpers ---
     password = "Test-only-Owner-578!"
@@ -230,7 +231,7 @@ class OwnerLoginTests(TestCase):
 
         self.assertRedirects(
             response,
-            reverse("home"),
+            reverse("timekeeping"),
             fetch_redirect_response=False,
         )
 
@@ -332,6 +333,39 @@ class OwnerLoginTests(TestCase):
         self.client.force_login(self.manager)
 
         response = self.client.get(reverse("owner_dashboard"))
+
+        self.assertEqual(response.status_code, 403)
+        mock_sales.assert_not_called()
+
+    @patch("core.owner_views.get_sales_summary")
+    def test_manager_can_access_reporting(self, mock_sales):
+        mock_sales.return_value = {}
+        self.client.force_login(self.manager)
+
+        response = self.client.get(reverse("manager_reporting"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "MANAGER REPORTING")
+        mock_sales.assert_called_once_with("today")
+
+    @patch("core.owner_views.get_sales_summary")
+    def test_manager_can_filter_reporting_period(self, mock_sales):
+        mock_sales.return_value = {}
+        self.client.force_login(self.manager)
+
+        response = self.client.get(
+            reverse("manager_reporting"),
+            {"period": "7_days"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        mock_sales.assert_called_once_with("7_days")
+
+    @patch("core.owner_views.get_sales_summary")
+    def test_server_cannot_access_manager_reporting(self, mock_sales):
+        self.client.force_login(self.server)
+
+        response = self.client.get(reverse("manager_reporting"))
 
         self.assertEqual(response.status_code, 403)
         mock_sales.assert_not_called()

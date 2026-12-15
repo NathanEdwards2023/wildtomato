@@ -6,7 +6,7 @@ from django.shortcuts import render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
-from .roles import OWNER, has_role
+from .roles import MANAGER, OWNER, has_role
 from .sales import REPORTING_PERIODS, get_sales_summary
 
 
@@ -21,16 +21,24 @@ class SalesPeriodForm(forms.Form):
 @login_required
 @never_cache
 @require_GET
-def owner_dashboard(request):
-    """Display sales data to authorized owners."""
+def owner_dashboard(request, manager=False):
+    """Display sales data to authorized managers or owners."""
+
+    role = MANAGER if manager else OWNER
+
+    dashboard_permission = (
+        "core.access_manager_dashboard"
+        if manager
+        else "core.access_owner_dashboard"
+    )
 
     if not (
-        has_role(request.user, OWNER)
-        and request.user.has_perm("core.access_owner_dashboard")
+        has_role(request.user, role)
+        and request.user.has_perm(dashboard_permission)
         and request.user.has_perm("core.view_sales_data")
     ):
         raise PermissionDenied(
-            "You do not have permission to access the owner dashboard."
+            "You do not have permission to access this reporting dashboard."
         )
 
     form = SalesPeriodForm(
@@ -47,6 +55,7 @@ def owner_dashboard(request):
                 {
                     "form": form,
                     "sales": None,
+                    "manager": manager,
                 },
                 status=400,
             )
@@ -61,5 +70,6 @@ def owner_dashboard(request):
         {
             "form": form,
             "sales": sales,
+            "manager": manager,
         },
     )

@@ -24,4 +24,5 @@ urlpatterns = [
     path("orders/<int:pk>/payment/", submit_payment, name="submit_payment"),
     path("orders/<int:pk>/close/", retry_close_order, name="retry_close_order"),
     path("owner/dashboard/", owner_dashboard, name="owner_dashboard"),
+    path("manager/reporting/", owner_dashboard, {"manager": True}, name="manager_reporting"),
 ]
