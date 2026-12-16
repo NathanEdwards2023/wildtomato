@@ -1,12 +1,12 @@
 # Wild Tomato
 
-A Django website using MySQL, with a login page and a homepage that requires authentication.
+Wild Tomato is a Django and MySQL restaurant app. Staff can clock in, assign tables, take orders, record payments, and review closed orders.
 
 ## Requirements
 
-- Python 3.12 or newer (development currently uses Python 3.14)
-- MySQL 8.0.11 or newer
-- MySQL Workbench for importing the schema
+- Python 3.12 through 3.14
+- MySQL 8 with enforced CHECK constraints (8.0.16 or newer)
+- MySQL Workbench or another SQL client, plus the team's shared database scripts
 
 Python dependencies, including Django 6.0.10, are pinned in `requirements.txt`.
 
@@ -46,26 +46,51 @@ MYSQL_PORT=3306
 
 Use your actual MySQL username if it differs from `root`. Django reads `.env` automatically. Git ignores `.env`. Keep `.env.example` free of passwords so it can be shared.
 
-### 3. Import the database schema
+### 3. Set up the restaurant database
 
-1. Start MySQL and connect to your local server in MySQL Workbench.
-2. Select **File > Open SQL Script** and open `WildTomatoDB.sql`.
-3. Execute the entire script using the lightning bolt button.
-4. Refresh the Schemas panel and expand `WildTomatoDB` to inspect its tables.
+The team's final `Group_4_Database_Script.sql` includes the restaurant tables, checkout procedures, triggers, totals view, and payroll procedure. No separate checkout upgrade is needed for a fresh install.
 
-The script creates Menu, Employee, Order, Line Item, and Clock Time tables. It contains no records. Inspect existing tables before rerunning it: `IF NOT EXISTS` does not update existing table definitions.
+**New installation**
 
-### 4. Create Django tables and an account
+1. Connect to a MySQL server that does not already have a `WildTomatoDB` schema. In Workbench, open `Group_4_Database_Script.sql` and execute the entire file. Leave section 6 commented out for now.
+2. Confirm `MYSQL_DATABASE=WildTomatoDB` in `.env`. From the folder containing `manage.py`, run `python manage.py migrate` in PowerShell. This creates Django's login, admin, and session tables and sets up role groups.
+3. To enforce the employee-to-login link, select `WildTomatoDB` in Workbench and run only the following statement from section 6 after migrations. The script leaves it commented out because `auth_user` must exist first.
+
+   ```sql
+   ALTER TABLE employee
+     ADD CONSTRAINT fk_employee_auth_user
+       FOREIGN KEY (user_id)
+       REFERENCES auth_user (id)
+       ON DELETE SET NULL
+       ON UPDATE NO ACTION;
+   ```
+
+4. For optional demo records, run the separate `Group_4_Sample_Data.sql` after creating the schema. Verify any employee login IDs against your local Django accounts.
+
+**Existing installation**
+
+Do not rerun the full creation script over an existing database. Run `python manage.py migrate` for Django changes and compare your restaurant schema with the final script before applying any missing SQL changes. Django migrations do not update the unmanaged restaurant tables or install stored procedures.
+
+### 4. Set up accounts and roles
 
 ```powershell
-python manage.py migrate
 python manage.py check --database default
 python manage.py createsuperuser
 ```
 
-Follow the prompts to create your website username and password. This account is separate from the MySQL login and the Employee table.
+Skip `createsuperuser` if you already have an admin login. Start the server as described below, then sign in to [Django admin](http://127.0.0.1:8000/admin/) to manage users and group membership.
 
-`migrate` creates Django's authentication, admin, and session tables. It does not import `WildTomatoDB.sql`.
+1. Create a Django login for each employee. The website login is separate from the MySQL connection credentials.
+2. In MySQL, link the correct employee record by setting `employee.user_id` to that login's `auth_user.id`. The employee's own `id` can be different. Confirm the employee is active.
+3. In Django admin, open **Users**, select the login, assign the group matching the employee role, and save. Migrations create the groups but do not assign users.
+
+| Employee role | Django group | Orders the user can check out |
+| --- | --- | --- |
+| `server` | Server | Their own orders |
+| `manager` | Manager | Any server's orders |
+| `owner` | Owner | Any server's orders |
+
+Each group grants `core.take_payments`. Superusers bypass group checks but still need a linked active employee for payment attribution. Accounts, group memberships, and restaurant data belong to each database and are not shared by pushing code.
 
 ### 5. Run the website
 
@@ -73,66 +98,33 @@ Follow the prompts to create your website username and password. This account is
 python manage.py runserver
 ```
 
-Open <http://127.0.0.1:8000/>. Visitors are redirected to `/login/`. Signing in opens the homepage; logging out returns to login. Users already signed in go directly to the homepage.
+Open [Wild Tomato](http://127.0.0.1:8000/) and sign in. The development settings enable `DEBUG`. To try a full order, the database needs a dining table and at least one available menu item with a category and a positive price.
 
-The Django admin is at <http://127.0.0.1:8000/admin/> and accepts your superuser account.
+## Using the dashboard
+
+- **Active Tables** (`/`) shows open orders and the employee time clock. Servers see their own tables. Authorized managers, owners, and superusers can see all open orders.
+- **Open Tables** (`/tables/available/`) lets a server claim a table. Assigning it creates an empty active order. Superusers can assign tables to other employees.
+- **Menu** (`/menu/`) lists menu items by category.
+- **Order details** lets the assigned server add or remove items, enter special requests, and edit the order note before payment. Paid and closed orders are read-only for item and note changes.
+- **Checkout** records cash or a completed card transaction, including any tip. The app does not charge cards. It attempts to close the order and release the table automatically. If the payment is saved but closure fails, choose **Retry closing order** without collecting payment again.
+- **History** (`/orders/history/`) shows closed orders by **opening date**, defaulting to the database's current day. For an order opened yesterday and paid today, select yesterday. Click an order number to see its details.
+
+## Troubleshooting
+
+- **MySQL access denied with `using password: NO`** — Check that `.env` is beside `manage.py`, that `MYSQL_PASSWORD` is populated, and restart the server.
+- **Missing checkout button** — Check the employee link, active status, matching group, payment permission, and order ownership. A paid order cannot accept another payment.
+- **Missing table or procedure** — Verify the selected database and the objects defined in `Group_4_Database_Script.sql`. A successful Django system check does not verify every SQL routine.
 
 ## Project layout
 
-- `config/settings.py`: Django settings and MySQL connection configuration.
-- `config/urls.py`: Main routes, including admin.
-- `core/urls.py`: Homepage, login, and logout routes.
-- `core/views.py`: Homepage view requiring login.
-- `core/templates/server/active_tables.html`: Homepage template.
-- `core/templates/accounts/login.html`: Login template.
-- `core/static/core/css/login.css`: Login styles.
-- `WildTomatoDB.sql`: Application database schema.
-- `.env.example`: Shared connection settings template.
-- `requirements.txt`: Pinned Python dependencies.
-
-## Database and collaboration notes
-
-- Accounts and database records live in MySQL. Committing and pushing do not share them.
-- Teammates using separate databases must import the schema, run migrations, and create their own accounts.
-- The dashboard maps the second-version shared SQL tables using unmanaged Django models. SQL scripts own their schema.
-- SQLite is no longer used. Any old `db.sqlite3` data is not transferred to MySQL.
-- Settings are for local development, with `DEBUG` enabled.
-
-## Active tables dashboard
-
-The dashboard reads `employee`, `dining_table`, and `orders` from the configured
-MySQL database. It uses `employee.user_id` to match the logged-in Django user,
-then displays that employee's open orders grouped by table. Order-detail URLs
-use `orders.number` and enforce the same ownership check. An account without
-an employee login mapping sees no active tables unless it is a Django superuser.
-Superusers can see all servers' active tables and open any order's details.
-Staff status alone does not bypass order ownership checks.
-
-Prerequisites: import the team's SECOND VERSION table script, run Django
-migrations to create auth tables, then import the team's companion SQL file
-with the login foreign key, constraints, views, and triggers. The repository's
-original `WildTomatoDB.sql` still contains the first-version schema and cannot
-be used to initialize these updated dashboard tables. Do not rerun it as an
-upgrade. Existing shared data must include employee-to-login mappings, table
-assignments, and order statuses.
-
-Run `python manage.py migrate` after pulling. The dashboard mapping migration
-changes Django's model state only: it does not alter shared tables or delete
-the earlier `core_diningtable` / `core_tableorder` prototype data. Those old
-tables are no longer queried, and their records are not copied automatically.
-
-Shared employee, table, and order records are view-only in Django admin.
-Create/update them through the team's SQL-backed workflow. Closing an order
-through that workflow removes it from the dashboard on refresh or returning
-to the tab. Order details currently show table, employee, opening time, and
-status; line items and payments remain separate work.
-
-## Template organization
-
-- `core/templates/accounts/`: shared login pages for all roles.
-- `core/templates/server/`: server pages and their base layout.
-- `core/templates/server/partials/`: reusable server UI, such as the order builder.
-- Add `core/templates/manager/` and `core/templates/owner/` when those pages are built.
-
-Use paths such as `server/active_tables.html` in Django views and template
-inheritance. Folder names organize files; permissions are enforced by views.
+| Location | Responsibility |
+| --- | --- |
+| [config/settings.py](config/settings.py) | Django settings and MySQL connection |
+| [core/urls.py](core/urls.py) and [core/views.py](core/views.py) | Routes, dashboards, order actions, and history |
+| [core/models.py](core/models.py) and [core/special_requests.py](core/special_requests.py) | Shared table mappings and order queries |
+| [core/roles.py](core/roles.py) and [core/apps.py](core/apps.py) | Role permissions and group setup after migrations |
+| [core/payment_permissions.py](core/payment_permissions.py) | Checkout authorization and order visibility |
+| [core/checkout.py](core/checkout.py) and [core/payments.py](core/payments.py) | Payment validation, receipts, and closure |
+| [core/time_clock.py](core/time_clock.py) | Clock-in and clock-out queries |
+| [core/templates/](core/templates/) | Login, server, and management templates |
+| [core/static/core/](core/static/core/) | Stylesheets and JavaScript |
