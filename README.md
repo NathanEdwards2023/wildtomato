@@ -53,8 +53,9 @@ The team's final `Group_4_Database_Script.sql` includes the restaurant tables, c
 **New installation**
 
 1. Connect to a MySQL server that does not already have a `WildTomatoDB` schema. In Workbench, open `Group_4_Database_Script.sql` and execute the entire file. Leave section 6 commented out for now.
-2. Confirm `MYSQL_DATABASE=WildTomatoDB` in `.env`. From the folder containing `manage.py`, run `python manage.py migrate` in PowerShell. This creates Django's login, admin, and session tables and sets up role groups.
-3. To enforce the employee-to-login link, select `WildTomatoDB` in Workbench and run only the following statement from section 6 after migrations. The script leaves it commented out because `auth_user` must exist first.
+2. Open `Group_4_Sample_Data.sql` and execute it the same way. Its dates are based on the day you load it, so today has open orders and clocked-in employees.
+3. Confirm `MYSQL_DATABASE=WildTomatoDB` in `.env`. From the folder containing `manage.py`, run `python manage.py migrate` in PowerShell. This creates Django's login, admin, and session tables, sets up role groups, and creates the demo logins in step 4. Run it after the sample data: the logins are only made once their employees exist. If you ran it earlier, run it again; it is safe to repeat.
+4. To enforce the employee-to-login link, select `WildTomatoDB` in Workbench and run only the following statement from section 6 after migrations. The script leaves it commented out because `auth_user` must exist first.
 
    ```sql
    ALTER TABLE employee
@@ -65,24 +66,24 @@ The team's final `Group_4_Database_Script.sql` includes the restaurant tables, c
        ON UPDATE NO ACTION;
    ```
 
-4. For optional demo records, run the separate `Group_4_Sample_Data.sql` after creating the schema. Verify any employee login IDs against your local Django accounts.
-
 **Existing installation**
 
 Do not rerun the full creation script over an existing database. Run `python manage.py migrate` for Django changes and compare your restaurant schema with the final script before applying any missing SQL changes. Django migrations do not update the unmanaged restaurant tables or install stored procedures.
 
-### 4. Set up accounts and roles
+### 4. Accounts and roles
 
-```powershell
-python manage.py check --database default
-python manage.py createsuperuser
-```
+`migrate` creates these logins for employees in the sample data, already linked to their employee records and in the right group:
 
-Skip `createsuperuser` if you already have an admin login. Start the server as described below, then sign in to [Django admin](http://127.0.0.1:8000/admin/) to manage users and group membership.
+| Username | Password | Role |
+| --- | --- | --- |
+| `daniel` | `tomato123` | Manager (also a Django superuser, so it can open [Django admin](http://127.0.0.1:8000/admin/)) |
+| `maya` | `tomato123` | Server |
 
-1. Create a Django login for each employee. The website login is separate from the MySQL connection credentials.
+To give another employee a login:
+
+1. Sign in to [Django admin](http://127.0.0.1:8000/admin/) as `daniel` and create the login. The website login is separate from the MySQL connection credentials.
 2. In MySQL, link the correct employee record by setting `employee.user_id` to that login's `auth_user.id`. The employee's own `id` can be different. Confirm the employee is active.
-3. In Django admin, open **Users**, select the login, assign the group matching the employee role, and save. Migrations create the groups but do not assign users.
+3. In Django admin, open **Users**, select the login, assign the group matching the employee role, and save.
 
 | Employee role | Django group | Orders the user can check out |
 | --- | --- | --- |
