@@ -38,10 +38,6 @@
             <a class="header-tables" href="{% url 'manager_reporting' %}">Reporting</a>
         {% endif %}
 
-        {% if user.is_superuser %}
-            <a class="header-tables" href="{% url 'home' %}#admin-reports">Reports</a>
-        {% endif %}
-
         <div class="account">
             <span>{{ user.get_full_name|default:user.get_username }}</span>
 
