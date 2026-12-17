@@ -20,8 +20,6 @@
             <h1>Active tables</h1>
             <p>Open orders. Select an order to view its details.</p>
         </div>
-
-        <a class="button" href="{% url 'home' %}">Refresh tables</a>
     </div>
 
     <p>{{ active_tables|length }} active table{{ active_tables|length|pluralize }}</p>

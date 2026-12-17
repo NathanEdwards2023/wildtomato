@@ -20,6 +20,17 @@ from .models import DiningTable, Employee, TableOrder
 # As a server, I want a unique login so I only see my own data.
 # Verification subtask: GP557-53
 # ============================================================================
+# These tests check who can see which pages, not pay or bills, so the
+# helpers that read SQL-only tables, views and procedures return empty answers.
+@patch.multiple(
+    "core.views",
+    get_recent_pay=lambda employee_id: None,
+    get_payment=lambda order_number: None,
+    get_order_lines=lambda order_number: [],
+    get_removed_items=lambda order_number: [],
+    get_subtotals=lambda order_number: (0, 0),
+    get_order_total=lambda order_number: 0,
+)
 class ServerLoginTests(TestCase):
     # --- Setup and helpers: isolated tables, two servers, and their orders ---
     password = "Test-only-Login-578!"
@@ -31,11 +42,19 @@ class ServerLoginTests(TestCase):
         with connection.schema_editor() as editor:
             for model in (Employee, DiningTable, TableOrder):
                 editor.create_model(model)
+        # The pages check whether the server is clocked in, which reads clock_time.
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "CREATE TABLE clock_time (shift_id INT AUTO_INCREMENT PRIMARY KEY,"
+                " employee_id INT NOT NULL, clock_in DATETIME NOT NULL, clock_out DATETIME NULL)"
+            )
         super().setUpClass()
 
     @classmethod
     def tearDownClass(cls):
         super().tearDownClass()
+        with connection.cursor() as cursor:
+            cursor.execute("DROP TABLE clock_time")
         with connection.schema_editor() as editor:
             for model in (TableOrder, DiningTable, Employee):
                 editor.delete_model(model)
@@ -61,7 +80,7 @@ class ServerLoginTests(TestCase):
     def test_valid_login_and_order_isolation_for_both_servers(self):
         for i, user in enumerate((self.server, self.other)):
             self.client.logout()
-            self.assertRedirects(self.login(username=user.username), reverse("home"))
+            self.assertRedirects(self.login(username=user.username), reverse("timekeeping"))
             response = self.client.get(reverse("home"))
             self.assertContains(response, f"Private table {i}")
             self.assertNotContains(response, f"Private table {1-i}")
@@ -98,7 +117,7 @@ class ServerLoginTests(TestCase):
 
     # Redirects must stay local and cannot grant access to another server's order.
     def test_next_parameter_is_safe_and_cannot_bypass_ownership(self):
-        self.assertRedirects(self.login(next="https://example.org/"), reverse("home"))
+        self.assertRedirects(self.login(next="https://example.org/"), reverse("timekeeping"))
         self.client.logout()
         target = reverse("order_detail", args=[self.orders[1].pk])
         response = self.login(next=target)
@@ -129,7 +148,7 @@ class ServerLoginTests(TestCase):
         self.server.is_active = True
         self.server.save()
         self.login()
-        self.assertRedirects(self.client.get(reverse("login")), reverse("home"))
+        self.assertRedirects(self.client.get(reverse("login")), reverse("timekeeping"))
         self.assertEqual(self.client.get(reverse("logout")).status_code, 405)
         self.assertRedirects(self.client.post(reverse("logout")), reverse("login"))
         for target in (reverse("home"), reverse("order_detail", args=[self.orders[0].pk])):

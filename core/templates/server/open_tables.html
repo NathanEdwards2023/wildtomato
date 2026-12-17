@@ -25,8 +25,6 @@
             <h1>Available tables</h1>
             <p>Tables with no open order are available for your next guests.</p>
         </div>
-
-        <a class="button" href="{% url 'available_tables' %}">Refresh tables</a>
     </div>
 
     {% if request.user.is_superuser and clocked_in %}
